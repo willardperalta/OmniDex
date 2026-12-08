@@ -1,0 +1,2572 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>OmniDex Nexus — 3D All-Pokémon Force Graph</title>
+
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+
+  <!-- Google Fonts: Inter & Space Grotesk -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+
+  <!-- Three.js & 3d-force-graph -->
+  <script src="https://unpkg.com/three@0.160.0/build/three.min.js"></script>
+  <script src="https://unpkg.com/3d-force-graph@1.73.3/dist/3d-force-graph.min.js"></script>
+
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'sans-serif'],
+            display: ['Space Grotesk', 'sans-serif'],
+          },
+          colors: {
+            cosmic: '#04050c',
+            panel: '#0a0d1c',
+          }
+        }
+      }
+    };
+  </script>
+
+  <style>
+    * {
+      box-sizing: border-box;
+    }
+    body {
+      margin: 0;
+      padding: 0;
+      overflow: hidden;
+      background-color: #04050c;
+      color: #e2e8f0;
+      font-family: 'Inter', sans-serif;
+      user-select: none;
+    }
+
+    /* Custom sleek scrollbars */
+    ::-webkit-scrollbar {
+      width: 5px;
+      height: 5px;
+    }
+    ::-webkit-scrollbar-track {
+      background: rgba(10, 13, 28, 0.5);
+    }
+    ::-webkit-scrollbar-thumb {
+      background: rgba(99, 102, 241, 0.45);
+      border-radius: 9999px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: rgba(139, 92, 246, 0.8);
+    }
+
+    /* Glassmorphic cosmic panels */
+    .glass-panel {
+      background: rgba(9, 11, 24, 0.84);
+      backdrop-filter: blur(18px);
+      -webkit-backdrop-filter: blur(18px);
+      border: 1px solid rgba(129, 140, 248, 0.22);
+      box-shadow: 0 14px 44px rgba(0, 0, 0, 0.78), inset 0 1px 0 rgba(255, 255, 255, 0.07);
+    }
+
+    /* Custom range slider */
+    input[type="range"] {
+      -webkit-appearance: none;
+      appearance: none;
+      background: transparent;
+      cursor: pointer;
+    }
+    input[type="range"]::-webkit-slider-runnable-track {
+      background: rgba(255, 255, 255, 0.13);
+      height: 5px;
+      border-radius: 999px;
+    }
+    input[type="range"]::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      margin-top: -5px;
+      background-color: #818cf8;
+      height: 15px;
+      width: 15px;
+      border-radius: 50%;
+      border: 2px solid #eef2ff;
+      box-shadow: 0 0 10px rgba(129, 140, 248, 0.9);
+      transition: transform 0.15s ease;
+    }
+    input[type="range"]::-webkit-slider-thumb:hover {
+      transform: scale(1.18);
+    }
+
+    .scene-tooltip {
+      pointer-events: none !important;
+      z-index: 40;
+    }
+
+    @keyframes nexusGlow {
+      0%, 100% { box-shadow: 0 0 22px rgba(99, 102, 241, 0.4); }
+      50% { box-shadow: 0 0 38px rgba(34, 211, 238, 0.65); }
+    }
+    .nexus-glow {
+      animation: nexusGlow 3s infinite ease-in-out;
+    }
+  </style>
+</head>
+<body class="relative w-screen h-screen overflow-hidden bg-[#04050c] text-slate-100">
+
+  <!-- 3D Force Graph Container -->
+  <div id="3d-graph" class="absolute inset-0 w-full h-full z-0"></div>
+
+  <!-- Loading Overlay -->
+  <div id="loading-overlay" class="fixed inset-0 z-50 flex flex-col items-center justify-center bg-[#04050c]/95 backdrop-blur-xl transition-opacity duration-500">
+    <div class="max-w-md w-full px-6 text-center">
+      <!-- Animated Poké-Atom Emblem -->
+      <div class="relative w-20 h-20 mx-auto mb-6 flex items-center justify-center rounded-full bg-indigo-950/60 border border-indigo-400/40 nexus-glow">
+        <svg class="w-11 h-11 text-cyan-300 animate-spin" style="animation-duration: 4.5s;" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75">
+          <circle cx="12" cy="12" r="9" />
+          <circle cx="12" cy="12" r="3" />
+          <line x1="3" y1="12" x2="9" y2="12" />
+          <line x1="15" y1="12" x2="21" y2="12" />
+        </svg>
+      </div>
+
+      <h1 class="font-display text-2xl sm:text-3xl font-bold tracking-tight bg-gradient-to-r from-cyan-300 via-indigo-300 to-fuchsia-300 bg-clip-text text-transparent mb-2">
+        OMNIDEX NEXUS
+      </h1>
+      <p class="text-xs sm:text-sm text-slate-400 mb-6">
+        Synthesizing 3D National Pokédex Network (Gen I – Gen IX) via PokéAPI
+      </p>
+
+      <!-- Progress Bar -->
+      <div class="w-full h-2.5 bg-slate-900 rounded-full overflow-hidden border border-indigo-500/30 mb-3 p-0.5">
+        <div id="loading-bar" class="h-full bg-gradient-to-r from-cyan-400 via-indigo-500 to-fuchsia-500 rounded-full transition-all duration-200" style="width: 6%"></div>
+      </div>
+
+      <div class="flex items-center justify-between text-xs text-slate-400 font-mono">
+        <span id="loading-status" class="truncate max-w-[78%] text-left">Querying PokéAPI GraphQL engine...</span>
+        <span id="loading-percent" class="text-cyan-300 font-semibold">6%</span>
+      </div>
+
+      <!-- Error Banner -->
+      <div id="loading-error" class="hidden mt-5 p-3.5 rounded-xl bg-rose-950/75 border border-rose-500/40 text-xs text-rose-200">
+        <p id="loading-error-text" class="mb-2.5">Failed to connect to PokéAPI.</p>
+        <button onclick="window.location.reload()" class="px-3.5 py-1.5 rounded-lg bg-rose-600 hover:bg-rose-500 text-white font-medium transition">
+          Retry Connection
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Top Header Bar -->
+  <header class="fixed top-3 left-3 right-3 z-20 flex flex-wrap items-center justify-between gap-2 pointer-events-none">
+    <!-- Left Brand + Toggle + Live Counters -->
+    <div class="flex items-center gap-2 pointer-events-auto">
+      <button id="toggle-left-btn" title="Toggle Control Drawer" class="glass-panel p-2.5 rounded-xl text-cyan-300 hover:text-white hover:border-cyan-400/60 transition flex items-center gap-2">
+        <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M4 6h16M4 12h16M4 18h10"/>
+        </svg>
+        <span class="font-display font-bold text-sm tracking-wide bg-gradient-to-r from-cyan-300 via-indigo-300 to-fuchsia-300 bg-clip-text text-transparent hidden sm:inline">
+          OMNIDEX NEXUS
+        </span>
+      </button>
+
+      <!-- Live Graph Stats Pill -->
+      <div class="glass-panel px-3 py-2 rounded-xl hidden md:flex items-center gap-3 text-xs">
+        <div class="flex items-center gap-1.5">
+          <span class="w-2 h-2 rounded-full bg-cyan-400 animate-pulse"></span>
+          <span class="text-slate-400">Nodes:</span>
+          <strong id="stat-nodes" class="text-white font-mono">0</strong>
+        </div>
+        <span class="text-slate-700">|</span>
+        <div class="flex items-center gap-1.5">
+          <span class="text-slate-400">Edges:</span>
+          <strong id="stat-links" class="text-indigo-300 font-mono">0</strong>
+        </div>
+        <span class="text-slate-700">|</span>
+        <div class="flex items-center gap-1.5">
+          <span class="text-slate-400">Apex Hub:</span>
+          <button id="stat-hub-btn" class="text-amber-300 hover:text-amber-200 font-semibold underline decoration-amber-500/40 underline-offset-2 transition">
+            —
+          </button>
+        </div>
+      </div>
+
+      <!-- Active Ability Filter Badge (shown when filtering by an ability) -->
+      <div id="active-ability-pill" class="hidden glass-panel px-3 py-1.5 rounded-xl flex items-center gap-2 text-xs border-fuchsia-400/50 bg-fuchsia-950/50">
+        <span class="text-fuchsia-300 font-medium">Ability: <strong id="active-ability-name" class="text-white"></strong></span>
+        <button id="clear-ability-filter" class="text-fuchsia-200 hover:text-white px-1 rounded">✕</button>
+      </div>
+    </div>
+
+    <!-- Right Quick Presets & Subgraph Controls -->
+    <div class="flex items-center gap-1.5 overflow-x-auto max-w-full py-0.5 pointer-events-auto">
+      <button id="btn-isolate-subgraph" class="hidden glass-panel px-2.5 py-1.5 rounded-xl text-xs font-medium text-amber-200 border-amber-400/50 hover:bg-amber-500/20 transition whitespace-nowrap">
+        Isolate 1-Hop
+      </button>
+
+      <button data-preset="omnidex" class="preset-btn glass-panel px-2.5 py-1.5 rounded-xl text-xs font-medium text-cyan-200 border-cyan-400/50 bg-indigo-600/25 hover:bg-indigo-600/35 transition whitespace-nowrap">
+        OmniDex Core
+      </button>
+      <button data-preset="evolutions" class="preset-btn glass-panel px-2.5 py-1.5 rounded-xl text-xs font-medium text-slate-300 hover:text-white transition whitespace-nowrap">
+        Evolution Trees
+      </button>
+      <button data-preset="twins" class="preset-btn glass-panel px-2.5 py-1.5 rounded-xl text-xs font-medium text-slate-300 hover:text-white transition whitespace-nowrap">
+        Stat Twins
+      </button>
+      <button data-preset="abilities" class="preset-btn glass-panel px-2.5 py-1.5 rounded-xl text-xs font-medium text-slate-300 hover:text-white transition whitespace-nowrap">
+        Rare Abilities
+      </button>
+      <button data-preset="legends" class="preset-btn glass-panel px-2.5 py-1.5 rounded-xl text-xs font-medium text-slate-300 hover:text-white transition whitespace-nowrap">
+        Legends &amp; Mythicals
+      </button>
+    </div>
+  </header>
+
+  <!-- Left Collapsible Control Drawer -->
+  <aside id="left-panel" class="fixed top-16 left-3 bottom-3 w-80 sm:w-[340px] max-w-[calc(100vw-1.5rem)] z-20 glass-panel rounded-2xl flex flex-col overflow-hidden transition-transform duration-300">
+    <!-- Instant Search Box (Name, #Dex, or Ability!) -->
+    <div class="p-3.5 border-b border-white/10 relative">
+      <div class="relative">
+        <svg class="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+          <circle cx="11" cy="11" r="8"/><path stroke-linecap="round" d="m21 21-4.3-4.3"/>
+        </svg>
+        <input
+          id="pokemon-search"
+          type="text"
+          autocomplete="off"
+          placeholder="Search Pokémon, #Dex ID, or Ability..."
+          class="w-full pl-9 pr-8 py-2 rounded-xl bg-slate-950/85 border border-white/10 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-cyan-400 transition"
+        />
+        <button id="clear-search-btn" class="hidden absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-white text-xs">
+          ✕
+        </button>
+      </div>
+      <!-- Search Autocomplete Dropdown -->
+      <div id="search-results" class="hidden absolute left-3.5 right-3.5 top-14 max-h-64 overflow-y-auto rounded-xl bg-[#0b0e1f] border border-indigo-500/40 shadow-2xl z-30 divide-y divide-white/5"></div>
+    </div>
+
+    <!-- Scrollable Controls -->
+    <div class="flex-1 overflow-y-auto p-3.5 space-y-5 text-xs">
+
+      <!-- Render Mode & Performance Toggle -->
+      <div class="p-2.5 rounded-xl bg-indigo-950/35 border border-indigo-400/25 space-y-2">
+        <div class="flex items-center justify-between">
+          <span class="font-display font-semibold text-[11px] uppercase tracking-wider text-cyan-300">3D Node Render Mode</span>
+          <span id="data-source-badge" class="text-[10px] font-mono px-1.5 py-0.5 rounded bg-cyan-500/15 text-cyan-300">GraphQL</span>
+        </div>
+        <div class="grid grid-cols-2 gap-1.5">
+          <button id="mode-spheres" class="px-2.5 py-1.5 rounded-lg text-[11px] font-semibold bg-cyan-500/25 border border-cyan-400/60 text-cyan-100 transition">
+            Spheres + Active LOD
+          </button>
+          <button id="mode-sprites" class="px-2.5 py-1.5 rounded-lg text-[11px] font-medium bg-white/5 border border-white/10 text-slate-300 hover:text-white transition">
+            All 3D Sprites
+          </button>
+        </div>
+        <p id="render-mode-hint" class="text-[10px] text-slate-400 leading-relaxed">
+          60 FPS glowing type spheres + automatic floating sprites on hover, selection &amp; neighbors.
+        </p>
+      </div>
+
+      <!-- Section 1: Sparse Graph Connection Layers -->
+      <div>
+        <div class="flex items-center justify-between mb-2">
+          <h2 class="font-display font-semibold text-xs uppercase tracking-wider text-indigo-300">
+            Connection Layers
+          </h2>
+          <span class="text-[10px] text-slate-400">Smart Sparse Topology</span>
+        </div>
+
+        <div class="space-y-2">
+          <!-- 1. Evolutionary Lineages -->
+          <label class="flex items-center justify-between p-2.5 rounded-xl bg-white/[0.03] hover:bg-white/[0.06] border border-white/5 cursor-pointer transition">
+            <div class="flex items-center gap-2.5">
+              <input type="checkbox" id="layer-evo" checked class="accent-yellow-300 w-3.5 h-3.5 rounded cursor-pointer" />
+              <div>
+                <div class="flex items-center gap-1.5 font-medium text-slate-100">
+                  <span class="w-2.5 h-2.5 rounded-full bg-yellow-200 shadow-[0_0_8px_#fef08a]"></span>
+                  Evolutionary Lineages
+                </div>
+                <p class="text-[10px] text-slate-400 mt-0.5">Linear &amp; branched evolution chains (Eevee, Ralts...)</p>
+              </div>
+            </div>
+            <span id="count-evo" class="px-1.5 py-0.5 rounded-md bg-yellow-400/15 text-yellow-200 font-mono text-[11px]">0</span>
+          </label>
+
+          <!-- 2. Stat Twins -->
+          <div class="p-2.5 rounded-xl bg-white/[0.03] border border-white/5 space-y-2">
+            <label class="flex items-center justify-between cursor-pointer">
+              <div class="flex items-center gap-2.5">
+                <input type="checkbox" id="layer-stat" checked class="accent-amber-500 w-3.5 h-3.5 rounded cursor-pointer" />
+                <div>
+                  <div class="flex items-center gap-1.5 font-medium text-slate-100">
+                    <span class="w-2.5 h-2.5 rounded-full bg-amber-400 shadow-[0_0_8px_#fbbf24]"></span>
+                    Stat Twins (Cosine + BST)
+                  </div>
+                  <p class="text-[10px] text-slate-400 mt-0.5">Closest 6-stat mechanical equivalents</p>
+                </div>
+              </div>
+              <span id="count-stat" class="px-1.5 py-0.5 rounded-md bg-amber-500/15 text-amber-300 font-mono text-[11px]">0</span>
+            </label>
+            <div class="flex items-center justify-between pl-6 pt-1 border-t border-white/5 text-[11px]">
+              <span class="text-slate-400">Twins per Pokémon (K):</span>
+              <div class="flex items-center gap-1">
+                <button data-k="1" class="k-btn px-2 py-0.5 rounded bg-white/5 text-slate-300 hover:bg-white/10">1</button>
+                <button data-k="2" class="k-btn px-2 py-0.5 rounded bg-amber-500/30 border border-amber-400/50 text-amber-200 font-semibold">2</button>
+                <button data-k="3" class="k-btn px-2 py-0.5 rounded bg-white/5 text-slate-300 hover:bg-white/10">3</button>
+              </div>
+            </div>
+          </div>
+
+          <!-- 3. Shared Rare / Niche Abilities -->
+          <div class="p-2.5 rounded-xl bg-white/[0.03] border border-white/5 space-y-2">
+            <label class="flex items-center justify-between cursor-pointer">
+              <div class="flex items-center gap-2.5">
+                <input type="checkbox" id="layer-ability" checked class="accent-fuchsia-500 w-3.5 h-3.5 rounded cursor-pointer" />
+                <div>
+                  <div class="flex items-center gap-1.5 font-medium text-slate-100">
+                    <span class="w-2.5 h-2.5 rounded-full bg-fuchsia-400 shadow-[0_0_8px_#e879f9]"></span>
+                    Rare / Signature Abilities
+                  </div>
+                  <p class="text-[10px] text-slate-400 mt-0.5">Connects cross-family mechanical traits</p>
+                </div>
+              </div>
+              <span id="count-ability" class="px-1.5 py-0.5 rounded-md bg-fuchsia-500/15 text-fuchsia-300 font-mono text-[11px]">0</span>
+            </label>
+            <div class="pl-6 pt-1 border-t border-white/5">
+              <div class="flex justify-between text-[10px] mb-1">
+                <span class="text-slate-400">Max Ability Pool Size</span>
+                <span id="ability-pool-label" class="font-mono text-fuchsia-300 font-semibold">≤ 14 Pokémon</span>
+              </div>
+              <input id="slider-ability-pool" type="range" min="3" max="45" step="1" value="14" class="w-full" />
+            </div>
+          </div>
+
+          <!-- 4. Exact Dual-Type Synergies -->
+          <label class="flex items-center justify-between p-2.5 rounded-xl bg-white/[0.03] hover:bg-white/[0.06] border border-white/5 cursor-pointer transition">
+            <div class="flex items-center gap-2.5">
+              <input type="checkbox" id="layer-dualtype" checked class="accent-cyan-400 w-3.5 h-3.5 rounded cursor-pointer" />
+              <div>
+                <div class="flex items-center gap-1.5 font-medium text-slate-100">
+                  <span class="w-2.5 h-2.5 rounded-full bg-cyan-400 shadow-[0_0_8px_#22d3ee]"></span>
+                  Exact Dual-Type Synergies
+                </div>
+                <p class="text-[10px] text-slate-400 mt-0.5">Identical type pairs (e.g. Fire/Ghost, Bug/Steel)</p>
+              </div>
+            </div>
+            <span id="count-dualtype" class="px-1.5 py-0.5 rounded-md bg-cyan-500/15 text-cyan-300 font-mono text-[11px]">0</span>
+          </label>
+
+          <!-- 5. Cross-Type Egg Group Bridges -->
+          <label class="flex items-center justify-between p-2.5 rounded-xl bg-white/[0.03] hover:bg-white/[0.06] border border-white/5 cursor-pointer transition">
+            <div class="flex items-center gap-2.5">
+              <input type="checkbox" id="layer-egg" class="accent-emerald-400 w-3.5 h-3.5 rounded cursor-pointer" />
+              <div>
+                <div class="flex items-center gap-1.5 font-medium text-slate-100">
+                  <span class="w-2.5 h-2.5 rounded-full bg-emerald-400 shadow-[0_0_8px_#34d399]"></span>
+                  Cross-Type Egg Bridges
+                </div>
+                <p class="text-[10px] text-slate-400 mt-0.5">Breeding links across distinct primary types</p>
+              </div>
+            </div>
+            <span id="count-egg" class="px-1.5 py-0.5 rounded-md bg-emerald-500/15 text-emerald-300 font-mono text-[11px]">0</span>
+          </label>
+        </div>
+      </div>
+
+      <!-- Section 2: 18 Elemental Type Filter Pills -->
+      <div class="pt-3 border-t border-white/10">
+        <div class="flex items-center justify-between mb-2">
+          <h2 class="font-display font-semibold text-xs uppercase tracking-wider text-indigo-300">
+            Elemental Types
+          </h2>
+          <div class="flex items-center gap-1.5 text-[10px]">
+            <button id="types-all-btn" class="text-cyan-300 hover:underline">All 18</button>
+            <span class="text-slate-600">•</span>
+            <button id="types-dual-only-btn" class="text-slate-400 hover:text-white">Dual-Only</button>
+          </div>
+        </div>
+        <div id="type-pills-grid" class="grid grid-cols-3 gap-1.5"></div>
+      </div>
+
+      <!-- Section 3: Generation I-IX Pills & Special Roster Filters -->
+      <div class="pt-3 border-t border-white/10 space-y-3">
+        <div class="flex items-center justify-between">
+          <h2 class="font-display font-semibold text-xs uppercase tracking-wider text-indigo-300">
+            Generations (I – IX)
+          </h2>
+          <button id="gens-all-btn" class="text-[10px] text-cyan-300 hover:underline">All Gens</button>
+        </div>
+        <div id="gen-pills-grid" class="grid grid-cols-5 gap-1"></div>
+
+        <!-- Special Toggles: Legendary/Mythical & Alternate/Regional/Mega Forms -->
+        <div class="space-y-1.5 pt-1">
+          <label class="flex items-center justify-between p-2 rounded-xl bg-amber-500/10 border border-amber-400/25 cursor-pointer">
+            <div>
+              <span class="font-medium text-amber-200">Legendary &amp; Mythical Only</span>
+              <p class="text-[10px] text-amber-200/70">Deities, Box Legends, Ultra Beasts &amp; Mythicals</p>
+            </div>
+            <input type="checkbox" id="filter-legendary" class="accent-amber-400 w-3.5 h-3.5 rounded cursor-pointer" />
+          </label>
+
+          <label class="flex items-center justify-between p-2 rounded-xl bg-white/[0.03] border border-white/5 cursor-pointer">
+            <div>
+              <span class="font-medium text-slate-200">Include Regional &amp; Mega Forms</span>
+              <p id="forms-status-text" class="text-[10px] text-slate-400">Alolan, Galarian, Hisuian, Paldean, Megas</p>
+            </div>
+            <input type="checkbox" id="filter-forms" class="accent-indigo-400 w-3.5 h-3.5 rounded cursor-pointer" />
+          </label>
+        </div>
+
+        <!-- Minimum Base Stat Total Slider -->
+        <div>
+          <div class="flex justify-between text-[11px] mb-1">
+            <span class="text-slate-400">Minimum Base Stat Total (BST)</span>
+            <span id="bst-label" class="font-mono text-cyan-300 font-semibold">175+</span>
+          </div>
+          <input id="filter-bst" type="range" min="175" max="600" step="15" value="175" class="w-full" />
+        </div>
+      </div>
+
+      <!-- Section 4: 3D Force Physics & Camera -->
+      <div class="pt-3 border-t border-white/10 space-y-3">
+        <h2 class="font-display font-semibold text-xs uppercase tracking-wider text-indigo-300">
+          3D Physics &amp; Camera
+        </h2>
+        <div>
+          <div class="flex justify-between text-[11px] mb-1">
+            <span class="text-slate-400">Cosmic Repulsion (Spread)</span>
+            <span id="spread-label" class="font-mono text-slate-300">110</span>
+          </div>
+          <input id="physics-spread" type="range" min="40" max="320" step="10" value="110" class="w-full" />
+        </div>
+
+        <div class="grid grid-cols-2 gap-2">
+          <button id="btn-autorotate" class="px-3 py-2 rounded-xl bg-indigo-600/20 hover:bg-indigo-600/35 border border-indigo-400/40 text-indigo-200 font-medium transition flex items-center justify-center gap-1.5">
+            <span id="autorotate-dot" class="w-2 h-2 rounded-full bg-emerald-400"></span>
+            Auto-Orbit
+          </button>
+          <button id="btn-reset-cam" class="px-3 py-2 rounded-xl bg-white/5 hover:bg-white/10 border border-white/10 text-slate-200 font-medium transition">
+            Reset / Clear
+          </button>
+        </div>
+      </div>
+    </div>
+  </aside>
+
+  <!-- Right Pokédex Detail Inspector Drawer -->
+  <aside id="right-inspector" class="fixed top-16 right-3 bottom-3 w-80 sm:w-96 max-w-[calc(100vw-1.5rem)] z-20 glass-panel rounded-2xl flex flex-col overflow-hidden translate-x-[110%] transition-transform duration-300">
+    <!-- Header -->
+    <div class="relative p-4 pb-3 border-b border-white/10 bg-gradient-to-br from-indigo-950/60 via-slate-950/50 to-transparent">
+      <button id="close-inspector-btn" title="Close Inspector" class="absolute top-3 right-3 w-7 h-7 rounded-lg bg-white/5 hover:bg-white/15 text-slate-300 hover:text-white flex items-center justify-center transition">
+        ✕
+      </button>
+
+      <div class="flex items-center gap-3.5">
+        <!-- Official HD Artwork -->
+        <div id="insp-art-wrap" class="relative w-20 h-20 rounded-2xl bg-slate-900/90 border-2 border-indigo-500/50 flex items-center justify-center shrink-0 overflow-hidden shadow-lg">
+          <img id="insp-img" src="" alt="" class="w-17 h-17 object-contain drop-shadow-[0_4px_12px_rgba(0,0,0,0.85)]" />
+        </div>
+
+        <div class="min-w-0 flex-1 pr-6">
+          <div class="flex flex-wrap items-center gap-1.5 text-[11px] font-mono text-slate-400">
+            <span id="insp-dex">#0001</span>
+            <span>•</span>
+            <span id="insp-gen" class="text-cyan-300 font-semibold">Gen I</span>
+            <span id="insp-legend-badge" class="hidden px-1.5 py-0.2 rounded bg-amber-500/25 border border-amber-400/50 text-amber-200 text-[9px] font-sans font-bold uppercase">Legendary</span>
+          </div>
+          <h2 id="insp-name" class="font-display text-lg font-bold text-white truncate mt-0.5">
+            Bulbasaur
+          </h2>
+          <!-- Primary & Secondary Type Pills -->
+          <div id="insp-types" class="flex flex-wrap items-center gap-1.5 mt-1.5"></div>
+        </div>
+      </div>
+
+      <!-- Subgraph Isolate Bar + Archetype -->
+      <div class="mt-3 flex items-center justify-between gap-2 text-[11px] bg-black/40 px-3 py-1.5 rounded-xl border border-white/5">
+        <span id="insp-archetype" class="font-medium text-amber-300 truncate">Balanced All-Rounder</span>
+        <div class="flex items-center gap-1 shrink-0">
+          <button id="insp-hop1-btn" class="px-2 py-0.5 rounded bg-white/5 hover:bg-cyan-500/25 text-slate-300 hover:text-cyan-200 border border-white/10 transition text-[10px]">
+            1-Hop
+          </button>
+          <button id="insp-hop2-btn" class="px-2 py-0.5 rounded bg-white/5 hover:bg-indigo-500/25 text-slate-300 hover:text-indigo-200 border border-white/10 transition text-[10px]">
+            2-Hop
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Scrollable Body -->
+    <div class="flex-1 overflow-y-auto p-4 space-y-5 text-xs">
+
+      <!-- 6-Stat Visual Bars -->
+      <div>
+        <div class="flex items-center justify-between mb-2">
+          <h3 class="font-display font-semibold uppercase tracking-wider text-slate-300">Base Stats</h3>
+          <span class="font-mono text-xs px-2 py-0.5 rounded-md bg-indigo-500/20 text-indigo-200 border border-indigo-400/30">
+            BST: <strong id="insp-bst">318</strong>
+          </span>
+        </div>
+        <div id="insp-stats" class="space-y-1.5"></div>
+      </div>
+
+      <!-- Abilities (Click to Filter / Highlight All Holders) -->
+      <div>
+        <div class="flex items-center justify-between mb-2">
+          <h3 class="font-display font-semibold uppercase tracking-wider text-slate-300">Abilities</h3>
+          <span class="text-[10px] text-slate-400">Click ability to filter holders</span>
+        </div>
+        <div id="insp-abilities" class="flex flex-wrap gap-1.5"></div>
+      </div>
+
+      <!-- Egg Groups Info -->
+      <div id="insp-egg-wrap" class="hidden">
+        <h3 class="font-display font-semibold uppercase tracking-wider text-slate-300 mb-1.5">Egg Groups</h3>
+        <div id="insp-eggs" class="flex flex-wrap gap-1.5"></div>
+      </div>
+
+      <!-- Connected Neighbors Grouped by Relationship -->
+      <div>
+        <div class="flex items-center justify-between mb-2">
+          <h3 class="font-display font-semibold uppercase tracking-wider text-slate-300">
+            Connected Pokémon
+          </h3>
+          <span id="insp-conn-count" class="font-mono text-[11px] text-cyan-300">0 neighbors</span>
+        </div>
+        <div id="insp-connections" class="space-y-3"></div>
+      </div>
+    </div>
+  </aside>
+
+  <!-- Bottom Navigation Hint -->
+  <div class="fixed bottom-3 left-1/2 -translate-x-1/2 z-10 pointer-events-none hidden sm:block">
+    <div class="glass-panel px-3.5 py-1.5 rounded-full text-[11px] text-slate-400 flex items-center gap-2">
+      <span>Drag to Orbit</span>
+      <span>•</span>
+      <span>Scroll / Pinch to Zoom</span>
+      <span>•</span>
+      <span>Click Node to Fly-To &amp; Inspect</span>
+    </div>
+  </div>
+
+  <!-- Main Application Script -->
+  <script>
+    // ============================================================================
+    // 1. CONSTANTS, OFFICIAL 18-TYPE PALETTE & STATE
+    // ============================================================================
+    const ALL_TYPES = [
+      'normal', 'fire', 'water', 'electric', 'grass', 'ice',
+      'fighting', 'poison', 'ground', 'flying', 'psychic', 'bug',
+      'rock', 'ghost', 'dragon', 'dark', 'steel', 'fairy'
+    ];
+
+    const TYPE_COLORS = {
+      normal:   '#A8A77A',
+      fire:     '#EE8130',
+      water:    '#6390F0',
+      electric: '#F7D02C',
+      grass:    '#7AC74C',
+      ice:      '#96D9D6',
+      fighting: '#C22E28',
+      poison:   '#A33EA1',
+      ground:   '#E2BF65',
+      flying:   '#A98FF3',
+      psychic:  '#F95587',
+      bug:      '#A6B91A',
+      rock:     '#B6A136',
+      ghost:    '#735797',
+      dragon:   '#6F35FC',
+      dark:     '#705746',
+      steel:    '#B7B7CE',
+      fairy:    '#D685AD'
+    };
+
+    const EDGE_COLORS = {
+      evo:      '#fef08a', // Bright Gold/White
+      stat:     '#fbbf24', // Warm Amber
+      ability:  '#e879f9', // Neon Fuchsia
+      dualtype: '#22d3ee', // Electric Cyan
+      egg:      '#34d399'  // Emerald Green
+    };
+
+    // Cosmetic/Totem noise suffixes to skip when forms are enabled
+    const NOISE_FORM_SUFFIXES = [
+      '-totem', '-totem-alola', '-totem-disguised', '-totem-busted',
+      '-starter', '-cap', '-original-cap', '-hoenn-cap', '-sinnoh-cap',
+      '-unova-cap', '-kalos-cap', '-alola-cap', '-partner-cap', '-world-cap',
+      '-rock-star', '-belle', '-pop-star', '-phd', '-libre', '-cosplay'
+    ];
+
+    const state = {
+      basePokemon: [],        // 1..1025 National Dex Pokémon
+      extraFormsPokemon: [],  // Lazy-loaded Regional/Mega/Alternate forms (id > 10000)
+      formsLoaded: false,
+      formsLoading: false,
+      abilityIndex: new Map(), // slug -> { slug, name, count }
+
+      filteredNodes: [],
+      filteredLinks: [],
+      adjacency: new Map(),
+      nodeLinks: new Map(),
+
+      hoveredNode: null,
+      selectedNode: null,
+      isolateHops: 0, // 0 = off, 1 = 1-hop, 2 = 2-hop
+
+      renderMode: 'spheres', // 'spheres' | 'sprites'
+      autoRotate: true,
+      repulsion: 110,
+
+      layers: {
+        evo: true,
+        stat: true,
+        statK: 2,
+        ability: true,
+        maxAbilityPool: 14,
+        dualtype: true,
+        egg: false
+      },
+
+      filters: {
+        activeTypes: new Set(ALL_TYPES),
+        dualOnly: false,
+        activeGens: new Set([1, 2, 3, 4, 5, 6, 7, 8, 9]),
+        legendaryOnly: false,
+        includeForms: false,
+        minBst: 175,
+        abilitySlug: null
+      }
+    };
+
+    let Graph = null;
+
+    // Shared Three.js geometry/material/texture caches for smooth 60 FPS with 1,025+ nodes
+    const sharedUnitSphereGeo = new THREE.SphereGeometry(1, 16, 16);
+    const sphereMaterialCache = new Map();
+    const ringTextureCache = new Map();
+    const legendCrownTexture = createLegendAuraTexture();
+    const spriteTextureCache = new Map(); // pokemonId -> THREE.Texture
+    const spriteLoadQueue = [];
+    let activeSpriteLoads = 0;
+    const MAX_CONCURRENT_SPRITE_LOADS = 10;
+
+    // ============================================================================
+    // 2. DETERMINISTIC SPRITE URLS & FORMATTING HELPERS
+    // ============================================================================
+    function getSpriteUrl(id) {
+      return `https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/${id}.png`;
+    }
+
+    function getArtworkUrl(id) {
+      return `https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/other/official-artwork/${id}.png`;
+    }
+
+    function capitalizeWords(str) {
+      return String(str || '')
+        .split('-')
+        .map(w => w.charAt(0).toUpperCase() + w.slice(1))
+        .join(' ');
+    }
+
+    function formatPokemonName(rawName, id) {
+      const exactNames = {
+        'nidoran-f': 'Nidoran♀',
+        'nidoran-m': 'Nidoran♂',
+        'mr-mime': 'Mr. Mime',
+        'mime-jr': 'Mime Jr.',
+        'mr-rime': 'Mr. Rime',
+        'type-null': 'Type: Null',
+        'jangmo-o': 'Jangmo-o',
+        'hakamo-o': 'Hakamo-o',
+        'kommo-o': 'Kommo-o',
+        'tapu-koko': 'Tapu Koko',
+        'tapu-lele': 'Tapu Lele',
+        'tapu-bulu': 'Tapu Bulu',
+        'tapu-fini': 'Tapu Fini',
+        'ho-oh': 'Ho-Oh',
+        'porygon-z': 'Porygon-Z',
+        'wo-chien': 'Wo-Chien',
+        'chien-pao': 'Chien-Pao',
+        'ting-lu': 'Ting-Lu',
+        'chi-yu': 'Chi-Yu',
+        'GREAT-TUSK': 'Great Tusk'
+      };
+      if (exactNames[rawName]) return exactNames[rawName];
+
+      // For National Dex base entries (id <= 1025) that carry default form suffixes like 'deoxys-normal' or 'keldeo-ordinary'
+      if (id <= 1025 && rawName.includes('-')) {
+        const keepHyphenPrefixes = [
+          'GREAT', 'scream', 'brute', 'flutter', 'slither', 'sandy', 'roaring',
+          'walking', 'gouging', 'raging', 'iron-', 'chi-', 'chien-', 'ting-', 'wo-'
+        ];
+        if (!keepHyphenPrefixes.some(p => rawName.toLowerCase().startsWith(p.toLowerCase()))) {
+          const basePart = rawName.split('-')[0];
+          if (basePart.length > 2) return capitalizeWords(basePart);
+        }
+      }
+
+      if (rawName.endsWith('-mega')) return 'Mega ' + capitalizeWords(rawName.replace('-mega', ''));
+      if (rawName.endsWith('-mega-x')) return 'Mega ' + capitalizeWords(rawName.replace('-mega-x', '')) + ' X';
+      if (rawName.endsWith('-mega-y')) return 'Mega ' + capitalizeWords(rawName.replace('-mega-y', '')) + ' Y';
+      if (rawName.endsWith('-gmax')) return 'G-Max ' + capitalizeWords(rawName.replace('-gmax', ''));
+      if (rawName.includes('-alola')) return 'Alolan ' + capitalizeWords(rawName.replace('-alola', ''));
+      if (rawName.includes('-galar')) return 'Galarian ' + capitalizeWords(rawName.replace('-galar', ''));
+      if (rawName.includes('-hisui')) return 'Hisuian ' + capitalizeWords(rawName.replace('-hisui', ''));
+      if (rawName.includes('-paldea')) return 'Paldean ' + capitalizeWords(rawName.replace('-paldea', ''));
+
+      return capitalizeWords(rawName);
+    }
+
+    function inferGenFromDex(speciesId, rawName = '') {
+      if (rawName.includes('-alola')) return 7;
+      if (rawName.includes('-galar') || rawName.includes('-hisui') || rawName.endsWith('-gmax')) return 8;
+      if (rawName.includes('-paldea')) return 9;
+      if (rawName.includes('-mega')) return 6;
+      if (speciesId <= 151) return 1;
+      if (speciesId <= 251) return 2;
+      if (speciesId <= 386) return 3;
+      if (speciesId <= 493) return 4;
+      if (speciesId <= 649) return 5;
+      if (speciesId <= 721) return 6;
+      if (speciesId <= 809) return 7;
+      if (speciesId <= 905) return 8;
+      return 9;
+    }
+
+    function classifyArchetype(stats) {
+      const { hp, atk, def, spa, spd, spe } = stats;
+      const maxOff = Math.max(atk, spa);
+      const bulk = (hp + def + spd) / 3;
+
+      if (spe >= 105 && atk >= spa + 18 && atk >= 95) return 'Fast Physical Sweeper';
+      if (spe >= 105 && spa >= atk + 18 && spa >= 95) return 'Fast Special Sweeper';
+      if (spe >= 100 && Math.abs(atk - spa) < 18 && maxOff >= 90) return 'High-Speed Mixed Attacker';
+      if (spd >= def + 22 && (hp + spd) >= 175 && maxOff < 105) return 'Special Bastion / Wall';
+      if (def >= spd + 22 && (hp + def) >= 175 && maxOff < 110) return 'Physical Fortress / Wall';
+      if (atk >= 115 && spe < 85 && bulk >= 82) return 'Physical Juggernaut';
+      if (spa >= 112 && spe < 85 && bulk >= 82) return 'Arcane Artillery';
+      if (maxOff >= 108 && bulk < 70) return 'Glass Cannon Striker';
+      if (bulk >= 92) return 'Bulky Vanguard / Tank';
+      return 'Balanced All-Rounder';
+    }
+
+    function toRoman(num) {
+      return ['I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX'][num - 1] || String(num);
+    }
+
+    // ============================================================================
+    // 3. FAST GRAPHQL PRIMARY LOADER + AUTOMATIC CONCURRENT REST FALLBACK
+    // ============================================================================
+    const GRAPHQL_ENDPOINT = 'https://beta.pokeapi.co/graphql/v1beta';
+
+    async function loadNationalDexData() {
+      const barEl = document.getElementById('loading-bar');
+      const statusEl = document.getElementById('loading-status');
+      const pctEl = document.getElementById('loading-percent');
+      const badgeEl = document.getElementById('data-source-badge');
+
+      const updateProgress = (pct, msg) => {
+        barEl.style.width = `${pct}%`;
+        pctEl.textContent = `${pct}%`;
+        statusEl.textContent = msg;
+      };
+
+      // 1. Attempt Fast Single-Request PokéAPI GraphQL Query
+      try {
+        updateProgress(18, 'Executing single-shot PokéAPI GraphQL query for 1,025 Pokémon...');
+        const query = `
+          query OmniDexNational {
+            pokemon_v2_pokemon(where: {id: {_lte: 1025}}, order_by: {id: asc}) {
+              id
+              name
+              pokemon_species_id
+              pokemon_v2_pokemontypes(order_by: {slot: asc}) {
+                pokemon_v2_type { name }
+              }
+              pokemon_v2_pokemonabilities(order_by: {slot: asc}) {
+                is_hidden
+                pokemon_v2_ability { name }
+              }
+              pokemon_v2_pokemonstats {
+                base_stat
+                stat_id
+              }
+              pokemon_v2_pokemonspecy {
+                evolution_chain_id
+                generation_id
+                is_legendary
+                is_mythical
+                pokemon_v2_pokemonegggroups {
+                  pokemon_v2_egggroup { name }
+                }
+              }
+            }
+          }
+        `;
+
+        const controller = new AbortController();
+        const timeoutId = setTimeout(() => controller.abort(), 16000);
+
+        const res = await fetch(GRAPHQL_ENDPOINT, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ query }),
+          signal: controller.signal
+        });
+        clearTimeout(timeoutId);
+
+        if (!res.ok) throw new Error(`GraphQL HTTP ${res.status}`);
+        updateProgress(68, 'Parsing 1,025 National Dex records & stat vectors...');
+        const json = await res.json();
+        const rawList = json?.data?.pokemon_v2_pokemon;
+        if (!Array.isArray(rawList) || rawList.length < 900) {
+          throw new Error('Incomplete GraphQL payload');
+        }
+
+        const parsed = rawList.map(parseGraphQLPokemon);
+        updateProgress(100, `Loaded ${parsed.length} Pokémon via PokéAPI GraphQL!`);
+        badgeEl.textContent = 'GraphQL Turbo';
+        return parsed;
+      } catch (gqlErr) {
+        console.warn('GraphQL unavailable or timed out, engaging concurrent REST fallback:', gqlErr);
+        badgeEl.textContent = 'REST Fallback';
+        return await loadViaConcurrentREST(updateProgress, 1025);
+      }
+    }
+
+    function parseGraphQLPokemon(row) {
+      const id = row.id;
+      const speciesId = row.pokemon_species_id || id;
+      const rawName = row.name;
+
+      const types = (row.pokemon_v2_pokemontypes || [])
+        .map(t => t.pokemon_v2_type?.name)
+        .filter(Boolean);
+      if (types.length === 0) types.push('normal');
+
+      // stat_id: 1=HP, 2=ATK, 3=DEF, 4=SPA, 5=SPD, 6=SPE
+      const stats = { hp: 50, atk: 50, def: 50, spa: 50, spd: 50, spe: 50 };
+      for (const s of (row.pokemon_v2_pokemonstats || [])) {
+        if (s.stat_id === 1) stats.hp = s.base_stat;
+        else if (s.stat_id === 2) stats.atk = s.base_stat;
+        else if (s.stat_id === 3) stats.def = s.base_stat;
+        else if (s.stat_id === 4) stats.spa = s.base_stat;
+        else if (s.stat_id === 5) stats.spd = s.base_stat;
+        else if (s.stat_id === 6) stats.spe = s.base_stat;
+      }
+
+      const abilities = [];
+      const seenAb = new Set();
+      for (const a of (row.pokemon_v2_pokemonabilities || [])) {
+        const slug = a.pokemon_v2_ability?.name;
+        if (slug && !seenAb.has(slug)) {
+          seenAb.add(slug);
+          abilities.push({
+            slug,
+            name: capitalizeWords(slug),
+            isHidden: Boolean(a.is_hidden)
+          });
+        }
+      }
+
+      const spec = row.pokemon_v2_pokemonspecy || {};
+      const eggGroups = (spec.pokemon_v2_pokemonegggroups || [])
+        .map(eg => eg.pokemon_v2_egggroup?.name)
+        .filter(Boolean);
+
+      return finalizePokemonObject({
+        id,
+        speciesId,
+        rawName,
+        types,
+        stats,
+        abilities,
+        evoChainId: spec.evolution_chain_id || null,
+        gen: spec.generation_id || inferGenFromDex(speciesId, rawName),
+        isLegendary: Boolean(spec.is_legendary),
+        isMythical: Boolean(spec.is_mythical),
+        eggGroups,
+        isForm: id > 1025
+      });
+    }
+
+    // Resilient High-Concurrency Batched REST Fallback
+    async function loadViaConcurrentREST(updateProgress, limitCount = 1025) {
+      updateProgress(8, `Connecting to PokéAPI REST (/api/v2/pokemon?limit=${limitCount})...`);
+      const listRes = await fetch(`https://pokeapi.co/api/v2/pokemon?limit=${limitCount}`);
+      if (!listRes.ok) throw new Error(`PokéAPI REST HTTP ${listRes.status}`);
+      const listJson = await listRes.json();
+      const entries = listJson.results || [];
+      const total = entries.length;
+
+      const results = [];
+      let loaded = 0;
+      const CONCURRENCY = 32;
+
+      for (let i = 0; i < total; i += CONCURRENCY) {
+        const slice = entries.slice(i, i + CONCURRENCY);
+        const batch = await Promise.all(
+          slice.map(async (entry) => {
+            try {
+              const r = await fetch(entry.url);
+              if (!r.ok) return null;
+              const d = await r.json();
+              loaded++;
+              if (loaded % 12 === 0 || loaded === total) {
+                const pct = Math.min(99, Math.round(10 + (loaded / total) * 88));
+                updateProgress(pct, `Loaded ${loaded} / ${total} Pokémon via REST...`);
+              }
+              return parseRESTPokemon(d);
+            } catch {
+              loaded++;
+              return null;
+            }
+          })
+        );
+        for (const item of batch) {
+          if (item) results.push(item);
+        }
+      }
+
+      results.sort((a, b) => a.id - b.id);
+      updateProgress(100, `Loaded ${results.length} Pokémon!`);
+      return results;
+    }
+
+    function parseRESTPokemon(d) {
+      const speciesParts = (d.species?.url || '').split('/').filter(Boolean);
+      const speciesId = parseInt(speciesParts[speciesParts.length - 1], 10) || d.id;
+
+      const types = (d.types || [])
+        .sort((a, b) => a.slot - b.slot)
+        .map(t => t.type.name);
+      if (types.length === 0) types.push('normal');
+
+      const stats = { hp: 50, atk: 50, def: 50, spa: 50, spd: 50, spe: 50 };
+      for (const s of (d.stats || [])) {
+        if (s.stat.name === 'hp') stats.hp = s.base_stat;
+        else if (s.stat.name === 'attack') stats.atk = s.base_stat;
+        else if (s.stat.name === 'defense') stats.def = s.base_stat;
+        else if (s.stat.name === 'special-attack') stats.spa = s.base_stat;
+        else if (s.stat.name === 'special-defense') stats.spd = s.base_stat;
+        else if (s.stat.name === 'speed') stats.spe = s.base_stat;
+      }
+
+      const abilities = [];
+      const seenAb = new Set();
+      for (const a of (d.abilities || [])) {
+        const slug = a.ability.name;
+        if (!seenAb.has(slug)) {
+          seenAb.add(slug);
+          abilities.push({
+            slug,
+            name: capitalizeWords(slug),
+            isHidden: Boolean(a.is_hidden)
+          });
+        }
+      }
+
+      return finalizePokemonObject({
+        id: d.id,
+        speciesId,
+        rawName: d.name,
+        types,
+        stats,
+        abilities,
+        evoChainId: null,
+        gen: inferGenFromDex(speciesId, d.name),
+        isLegendary: false,
+        isMythical: false,
+        eggGroups: [],
+        isForm: d.id > 1025
+      });
+    }
+
+    // Lazy loader for Alternate / Regional / Mega Forms when toggled on
+    async function ensureExtraFormsLoaded() {
+      if (state.formsLoaded || state.formsLoading) return;
+      state.formsLoading = true;
+      const statusTxt = document.getElementById('forms-status-text');
+      statusTxt.textContent = 'Fetching Regional & Mega forms...';
+
+      try {
+        const query = `
+          query OmniDexForms {
+            pokemon_v2_pokemon(where: {id: {_gt: 10000}}, order_by: {id: asc}) {
+              id
+              name
+              pokemon_species_id
+              pokemon_v2_pokemontypes(order_by: {slot: asc}) {
+                pokemon_v2_type { name }
+              }
+              pokemon_v2_pokemonabilities(order_by: {slot: asc}) {
+                is_hidden
+                pokemon_v2_ability { name }
+              }
+              pokemon_v2_pokemonstats {
+                base_stat
+                stat_id
+              }
+              pokemon_v2_pokemonspecy {
+                evolution_chain_id
+                generation_id
+                is_legendary
+                is_mythical
+                pokemon_v2_pokemonegggroups {
+                  pokemon_v2_egggroup { name }
+                }
+              }
+            }
+          }
+        `;
+        const res = await fetch(GRAPHQL_ENDPOINT, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ query })
+        });
+        if (!res.ok) throw new Error('Forms GraphQL failed');
+        const json = await res.json();
+        const rawForms = (json?.data?.pokemon_v2_pokemon || []).filter(
+          f => !NOISE_FORM_SUFFIXES.some(suf => f.name.endsWith(suf))
+        );
+        state.extraFormsPokemon = rawForms.map(parseGraphQLPokemon);
+        state.formsLoaded = true;
+        rebuildAbilitySearchIndex();
+        statusTxt.textContent = `+${state.extraFormsPokemon.length} Regional, Mega & Special forms loaded`;
+      } catch (e) {
+        console.warn('Could not load extra forms via GraphQL:', e);
+        statusTxt.textContent = 'Forms unavailable right now';
+      } finally {
+        state.formsLoading = false;
+      }
+    }
+
+    function finalizePokemonObject(raw) {
+      const bst = raw.stats.hp + raw.stats.atk + raw.stats.def + raw.stats.spa + raw.stats.spd + raw.stats.spe;
+      const vec = [raw.stats.hp, raw.stats.atk, raw.stats.def, raw.stats.spa, raw.stats.spd, raw.stats.spe];
+      const mag = Math.hypot(...vec) || 1;
+      const normVec = vec.map(v => v / mag);
+
+      const primaryType = raw.types[0] || 'normal';
+      const secondaryType = raw.types[1] || null;
+      const dualTypeKey = secondaryType ? [...raw.types].sort().join('/') : null;
+
+      return {
+        ...raw,
+        name: formatPokemonName(raw.rawName, raw.id),
+        primaryType,
+        secondaryType,
+        dualTypeKey,
+        primaryColor: TYPE_COLORS[primaryType] || '#818cf8',
+        secondaryColor: secondaryType ? (TYPE_COLORS[secondaryType] || '#ffffff') : null,
+        bst,
+        normVec,
+        archetype: classifyArchetype(raw.stats),
+        spriteUrl: getSpriteUrl(raw.id),
+        artworkUrl: getArtworkUrl(raw.id)
+      };
+    }
+
+    function rebuildAbilitySearchIndex() {
+      const pool = getFullActivePool();
+      const map = new Map();
+      for (const p of pool) {
+        for (const ab of p.abilities) {
+          if (!map.has(ab.slug)) {
+            map.set(ab.slug, { slug: ab.slug, name: ab.name, count: 0 });
+          }
+          map.get(ab.slug).count++;
+        }
+      }
+      state.abilityIndex = map;
+    }
+
+    function getFullActivePool() {
+      return state.filters.includeForms
+        ? [...state.basePokemon, ...state.extraFormsPokemon]
+        : state.basePokemon;
+    }
+
+    // ============================================================================
+    // 4. SMART SPARSE GRAPH TOPOLOGY ENGINE (SMOOTH 60 FPS FOR 1,025+ NODES)
+    // ============================================================================
+    function buildGraphTopology() {
+      const pool = getFullActivePool();
+
+      // Step 1: Filter candidate nodes
+      let nodes = pool.filter(p => {
+        if (!state.filters.activeGens.has(p.gen)) return false;
+        if (state.filters.legendaryOnly && !p.isLegendary && !p.isMythical) return false;
+        if (state.filters.dualOnly && !p.secondaryType) return false;
+        if (p.bst < state.filters.minBst) return false;
+
+        // Elemental type check (matches if Primary OR Secondary type is active)
+        const hasActiveType = p.types.some(t => state.filters.activeTypes.has(t));
+        if (!hasActiveType) return false;
+
+        // Specific ability filter pill
+        if (state.filters.abilitySlug) {
+          if (!p.abilities.some(a => a.slug === state.filters.abilitySlug)) return false;
+        }
+        return true;
+      });
+
+      const nodeIdSet = new Set(nodes.map(n => n.id));
+      const links = [];
+      const counts = { evo: 0, stat: 0, ability: 0, dualtype: 0, egg: 0 };
+
+      const addEdge = (sId, tId, kind, label, weight = 1) => {
+        if (sId === tId) return;
+        links.push({
+          source: sId,
+          target: tId,
+          kind,
+          label,
+          color: EDGE_COLORS[kind],
+          weight
+        });
+        counts[kind]++;
+      };
+
+      // LAYER 1: Evolutionary Lineages (Sequential & Branched trees by evolution_chain_id)
+      if (state.layers.evo) {
+        const chains = new Map();
+        for (const p of nodes) {
+          const cid = p.evoChainId;
+          if (!cid) continue;
+          if (!chains.has(cid)) chains.set(cid, []);
+          chains.get(cid).push(p);
+        }
+
+        chains.forEach(members => {
+          if (members.length < 2) return;
+          // Sort by BST ascending, then speciesId ascending so baby/base stage comes first
+          const sorted = [...members].sort((a, b) => (a.bst - b.bst) || (a.speciesId - b.speciesId) || (a.id - b.id));
+          const root = sorted[0];
+
+          // Check if branched evolution (e.g. Eevee, Tyrogue, Applin, Slowpoke, Ralts)
+          // Connect each subsequent member to the closest lower-BST predecessor in the chain (or root if equal BST tier)
+          for (let i = 1; i < sorted.length; i++) {
+            const curr = sorted[i];
+            // If alternate form of exact same speciesId, link to base species
+            const sameSpeciesBase = sorted.find(m => m.speciesId === curr.speciesId && m.id !== curr.id);
+            if (sameSpeciesBase && curr.id > sameSpeciesBase.id) {
+              addEdge(sameSpeciesBase.id, curr.id, 'evo', `Form / Mega Lineage`, 1.4);
+              continue;
+            }
+
+            // Find best predecessor with strictly lower BST (at least 25 BST lower), fallback to root or previous
+            let parent = null;
+            for (let j = i - 1; j >= 0; j--) {
+              if (sorted[j].bst <= curr.bst - 20 && sorted[j].speciesId !== curr.speciesId) {
+                parent = sorted[j];
+                break;
+              }
+            }
+            if (!parent) parent = root.id !== curr.id ? root : sorted[i - 1];
+            addEdge(parent.id, curr.id, 'evo', `Evolution Family`, 1.5);
+          }
+        });
+      }
+
+      // LAYER 2: Stat Twins (Top-K Cosine Similarity + BST Proximity across National Dex)
+      if (state.layers.stat && nodes.length > 2) {
+        const K = state.layers.statK;
+        const seenPairs = new Set();
+
+        for (let i = 0; i < nodes.length; i++) {
+          const p = nodes[i];
+          // Fast fixed top-K tracker without sorting an O(N) array per node!
+          let best1 = null, score1 = -9, dot1 = 0;
+          let best2 = null, score2 = -9, dot2 = 0;
+          let best3 = null, score3 = -9, dot3 = 0;
+          const v = p.normVec;
+
+          for (let j = 0; j < nodes.length; j++) {
+            if (i === j) continue;
+            const other = nodes[j];
+            if (other.speciesId === p.speciesId) continue;
+            // Also avoid duplicating obvious same-evo-chain pairs as stat twins
+            if (p.evoChainId && p.evoChainId === other.evoChainId) continue;
+
+            const ov = other.normVec;
+            const dot = v[0]*ov[0] + v[1]*ov[1] + v[2]*ov[2] + v[3]*ov[3] + v[4]*ov[4] + v[5]*ov[5];
+            const bstDiff = Math.abs(p.bst - other.bst);
+            const score = dot - (bstDiff / 650) * 0.24;
+
+            if (score > score1) {
+              best3 = best2; score3 = score2; dot3 = dot2;
+              best2 = best1; score2 = score1; dot2 = dot1;
+              best1 = other; score1 = score;  dot1 = dot;
+            } else if (score > score2) {
+              best3 = best2; score3 = score2; dot3 = dot2;
+              best2 = other; score2 = score;  dot2 = dot;
+            } else if (score > score3) {
+              best3 = other; score3 = score;  dot3 = dot;
+            }
+          }
+
+          const picks = [
+            { peer: best1, dot: dot1 },
+            { peer: best2, dot: dot2 },
+            { peer: best3, dot: dot3 }
+          ].slice(0, K);
+
+          for (const pick of picks) {
+            if (!pick.peer) continue;
+            const a = Math.min(p.id, pick.peer.id);
+            const b = Math.max(p.id, pick.peer.id);
+            const key = `${a}-${b}`;
+            if (!seenPairs.has(key)) {
+              seenPairs.add(key);
+              const pct = (pick.dot * 100).toFixed(1);
+              addEdge(p.id, pick.peer.id, 'stat', `Stat Twin (${pct}% match)`, 1.0);
+            }
+          }
+        }
+      }
+
+      // LAYER 3: Shared Rare / Signature Abilities (bounded by maxAbilityPool slider)
+      if (state.layers.ability) {
+        const maxPool = state.layers.maxAbilityPool;
+        const abMap = new Map();
+        for (const p of nodes) {
+          for (const ab of p.abilities) {
+            if (!abMap.has(ab.slug)) abMap.set(ab.slug, []);
+            abMap.get(ab.slug).push(p);
+          }
+        }
+
+        const seenAbEdges = new Set();
+        abMap.forEach((holders, slug) => {
+          // Always show edges if user explicitly filtered to this ability, otherwise enforce pool cap
+          if (holders.length < 2) return;
+          if (state.filters.abilitySlug !== slug && holders.length > maxPool) return;
+
+          const abName = capitalizeWords(slug);
+          // Sort holders by BST descending; use sparse ring+apex topology if > 5 holders to avoid dense cliques
+          const sorted = [...holders].sort((a, b) => b.bst - a.bst);
+
+          const tryAddAb = (u, v) => {
+            // Skip if same evolution chain already linked when evo layer is on
+            if (state.layers.evo && u.evoChainId && u.evoChainId === v.evoChainId) return;
+            const k = `${Math.min(u.id, v.id)}-${Math.max(u.id, v.id)}-${slug}`;
+            if (!seenAbEdges.has(k)) {
+              seenAbEdges.add(k);
+              addEdge(u.id, v.id, 'ability', `Ability: ${abName}`, 0.95);
+            }
+          };
+
+          if (sorted.length <= 5) {
+            for (let i = 0; i < sorted.length; i++) {
+              for (let j = i + 1; j < sorted.length; j++) {
+                tryAddAb(sorted[i], sorted[j]);
+              }
+            }
+          } else {
+            const hub = sorted[0];
+            for (let i = 1; i < sorted.length; i++) {
+              tryAddAb(hub, sorted[i]);
+              if (i < sorted.length - 1) tryAddAb(sorted[i], sorted[i + 1]);
+            }
+          }
+        });
+      }
+
+      // LAYER 4: Exact Dual-Type Synergies (e.g. Fire/Ghost, Bug/Steel, Fairy/Steel)
+      if (state.layers.dualtype) {
+        const dualGroups = new Map();
+        for (const p of nodes) {
+          if (!p.dualTypeKey) continue;
+          if (!dualGroups.has(p.dualTypeKey)) dualGroups.set(p.dualTypeKey, []);
+          dualGroups.get(p.dualTypeKey).push(p);
+        }
+
+        dualGroups.forEach((members, key) => {
+          if (members.length < 2) return;
+          const prettyPair = key.split('/').map(capitalizeWords).join(' / ');
+          const sorted = [...members].sort((a, b) => b.bst - a.bst);
+
+          // Connect sequentially in a clean BST chain/ring so even Normal/Flying (25+ members) stays sparse & sleek
+          for (let i = 0; i < sorted.length - 1; i++) {
+            if (state.layers.evo && sorted[i].evoChainId && sorted[i].evoChainId === sorted[i + 1].evoChainId) {
+              continue;
+            }
+            addEdge(sorted[i].id, sorted[i + 1].id, 'dualtype', `Dual-Type: ${prettyPair}`, 0.85);
+          }
+          if (sorted.length >= 3 && sorted.length <= 8) {
+            addEdge(sorted[sorted.length - 1].id, sorted[0].id, 'dualtype', `Dual-Type: ${prettyPair}`, 0.8);
+          }
+        });
+      }
+
+      // LAYER 5: Cross-Type Egg Group Bridges (Optional sparse bridges across DIFFERENT primary types)
+      if (state.layers.egg) {
+        const eggMap = new Map();
+        for (const p of nodes) {
+          for (const eg of p.eggGroups) {
+            if (eg === 'no-eggs' || eg === 'undiscovered') continue;
+            if (!eggMap.has(eg)) eggMap.set(eg, []);
+            eggMap.get(eg).push(p);
+          }
+        }
+
+        eggMap.forEach((members, eg) => {
+          if (members.length < 2) return;
+          const prettyEgg = capitalizeWords(eg);
+          // Pick highest-BST ambassador per distinct primaryType in this Egg Group and link them in a ring!
+          const byType = new Map();
+          for (const m of members) {
+            const cur = byType.get(m.primaryType);
+            if (!cur || m.bst > cur.bst) byType.set(m.primaryType, m);
+          }
+          const ambassadors = Array.from(byType.values()).sort((a, b) => b.bst - a.bst);
+          for (let i = 0; i < ambassadors.length - 1; i++) {
+            addEdge(ambassadors[i].id, ambassadors[i + 1].id, 'egg', `Egg Bridge: ${prettyEgg}`, 0.7);
+          }
+          if (ambassadors.length > 2) {
+            addEdge(ambassadors[ambassadors.length - 1].id, ambassadors[0].id, 'egg', `Egg Bridge: ${prettyEgg}`, 0.7);
+          }
+        });
+      }
+
+      // Update Layer Count Badges
+      document.getElementById('count-evo').textContent = counts.evo;
+      document.getElementById('count-stat').textContent = counts.stat;
+      document.getElementById('count-ability').textContent = counts.ability;
+      document.getElementById('count-dualtype').textContent = counts.dualtype;
+      document.getElementById('count-egg').textContent = counts.egg;
+
+      // Build Full Adjacency & Subgraph Isolation (if 1-Hop or 2-Hop Isolate is active on selectedNode)
+      let finalNodes = nodes;
+      let finalLinks = links;
+
+      if (state.isolateHops > 0 && state.selectedNode && nodeIdSet.has(state.selectedNode.id)) {
+        const tempAdj = new Map();
+        for (const n of nodes) tempAdj.set(n.id, new Set());
+        for (const l of links) {
+          tempAdj.get(l.source)?.add(l.target);
+          tempAdj.get(l.target)?.add(l.source);
+        }
+
+        const keepIds = new Set([state.selectedNode.id]);
+        let frontier = [state.selectedNode.id];
+        for (let hop = 0; hop < state.isolateHops; hop++) {
+          const nextFrontier = [];
+          for (const uid of frontier) {
+            for (const vid of (tempAdj.get(uid) || [])) {
+              if (!keepIds.has(vid)) {
+                keepIds.add(vid);
+                nextFrontier.push(vid);
+              }
+            }
+          }
+          frontier = nextFrontier;
+        }
+
+        finalNodes = nodes.filter(n => keepIds.has(n.id));
+        finalLinks = links.filter(l => keepIds.has(l.source) && keepIds.has(l.target));
+      }
+
+      // Finalize Adjacency & Node Links Map
+      const adjacency = new Map();
+      const nodeLinks = new Map();
+      for (const n of finalNodes) {
+        adjacency.set(n.id, new Set());
+        nodeLinks.set(n.id, []);
+      }
+      for (const l of finalLinks) {
+        const sId = typeof l.source === 'object' ? l.source.id : l.source;
+        const tId = typeof l.target === 'object' ? l.target.id : l.target;
+        adjacency.get(sId)?.add(tId);
+        adjacency.get(tId)?.add(sId);
+        nodeLinks.get(sId)?.push(l);
+        nodeLinks.get(tId)?.push(l);
+      }
+
+      let topHub = null;
+      let maxDeg = -1;
+      for (const n of finalNodes) {
+        n.degree = adjacency.get(n.id)?.size || 0;
+        if (n.degree > maxDeg) {
+          maxDeg = n.degree;
+          topHub = n;
+        }
+      }
+
+      state.filteredNodes = finalNodes;
+      state.filteredLinks = finalLinks;
+      state.adjacency = adjacency;
+      state.nodeLinks = nodeLinks;
+
+      // Update Header Counters
+      document.getElementById('stat-nodes').textContent = finalNodes.length.toLocaleString();
+      document.getElementById('stat-links').textContent = finalLinks.length.toLocaleString();
+      const hubBtn = document.getElementById('stat-hub-btn');
+      if (topHub && maxDeg > 0) {
+        hubBtn.textContent = `${topHub.name} (${maxDeg})`;
+        hubBtn.onclick = () => focusOnPokemon(topHub);
+      } else {
+        hubBtn.textContent = '—';
+        hubBtn.onclick = null;
+      }
+
+      return { nodes: finalNodes, links: finalLinks };
+    }
+
+    // ============================================================================
+    // 5. DUAL-MODE THREE.JS NODE RENDERER (60 FPS SPHERES + ACTIVE LOD SPRITES)
+    // ============================================================================
+    function createLegendAuraTexture() {
+      const size = 128;
+      const canvas = document.createElement('canvas');
+      canvas.width = size;
+      canvas.height = size;
+      const ctx = canvas.getContext('2d');
+      const cx = size / 2;
+
+      const grad = ctx.createRadialGradient(cx, cx, size * 0.25, cx, cx, size * 0.49);
+      grad.addColorStop(0, 'rgba(251, 191, 36, 0.0)');
+      grad.addColorStop(0.72, 'rgba(251, 191, 36, 0.38)');
+      grad.addColorStop(0.88, 'rgba(254, 240, 138, 0.95)');
+      grad.addColorStop(1, 'rgba(251, 191, 36, 0.0)');
+
+      ctx.fillStyle = grad;
+      ctx.beginPath();
+      ctx.arc(cx, cx, size * 0.49, 0, Math.PI * 2);
+      ctx.fill();
+
+      return new THREE.CanvasTexture(canvas);
+    }
+
+    function getRingTexture(hexColor) {
+      if (ringTextureCache.has(hexColor)) return ringTextureCache.get(hexColor);
+      const size = 96;
+      const canvas = document.createElement('canvas');
+      canvas.width = size;
+      canvas.height = size;
+      const ctx = canvas.getContext('2d');
+      const cx = size / 2;
+
+      ctx.strokeStyle = hexColor;
+      ctx.lineWidth = 6;
+      ctx.beginPath();
+      ctx.arc(cx, cx, size * 0.40, 0, Math.PI * 2);
+      ctx.stroke();
+
+      const tex = new THREE.CanvasTexture(canvas);
+      ringTextureCache.set(hexColor, tex);
+      return tex;
+    }
+
+    function getBaseSphereMaterial(hexColor) {
+      if (sphereMaterialCache.has(hexColor)) return sphereMaterialCache.get(hexColor);
+      const mat = new THREE.MeshLambertMaterial({
+        color: new THREE.Color(hexColor),
+        emissive: new THREE.Color(hexColor),
+        emissiveIntensity: 0.35,
+        transparent: true,
+        opacity: 0.92
+      });
+      sphereMaterialCache.set(hexColor, mat);
+      return mat;
+    }
+
+    // Throttled Lazy Sprite Loader Queue so 1,025 textures never choke WebGL or browser sockets
+    function requestPokemonSpriteTexture(pokemonId, spriteUrl, onReady) {
+      if (spriteTextureCache.has(pokemonId)) {
+        onReady(spriteTextureCache.get(pokemonId));
+        return;
+      }
+      spriteLoadQueue.push({ pokemonId, spriteUrl, onReady });
+      pumpSpriteQueue();
+    }
+
+    function pumpSpriteQueue() {
+      while (activeSpriteLoads < MAX_CONCURRENT_SPRITE_LOADS && spriteLoadQueue.length > 0) {
+        const job = spriteLoadQueue.shift();
+        if (spriteTextureCache.has(job.pokemonId)) {
+          job.onReady(spriteTextureCache.get(job.pokemonId));
+          continue;
+        }
+        activeSpriteLoads++;
+        const loader = new THREE.TextureLoader();
+        loader.setCrossOrigin('anonymous');
+        loader.load(
+          job.spriteUrl,
+          (tex) => {
+            tex.colorSpace = THREE.SRGBColorSpace;
+            spriteTextureCache.set(job.pokemonId, tex);
+            activeSpriteLoads--;
+            job.onReady(tex);
+            pumpSpriteQueue();
+          },
+          undefined,
+          () => {
+            activeSpriteLoads--;
+            pumpSpriteQueue();
+          }
+        );
+      }
+    }
+
+    function ensureLODBillboardSprite(node) {
+      const refs = node.__threeRefs;
+      if (!refs || refs.billboardSprite || refs.billboardLoading) return;
+      refs.billboardLoading = true;
+
+      requestPokemonSpriteTexture(node.id, node.spriteUrl, (tex) => {
+        if (!node.__threeRefs) return;
+        const mat = new THREE.SpriteMaterial({
+          map: tex,
+          transparent: true,
+          depthWrite: false
+        });
+        const sp = new THREE.Sprite(mat);
+        const s = refs.radius * 4.2;
+        sp.scale.set(s, s, 1);
+        // Position floating slightly above the sphere in Sphere+LOD mode, or centered in Full Sprite mode
+        sp.position.set(0, state.renderMode === 'spheres' ? refs.radius * 2.1 : 0, 0);
+        refs.group.add(sp);
+        refs.billboardSprite = sp;
+        if (state.renderMode === 'sprites' && refs.sphereMesh) {
+          refs.sphereMesh.visible = false;
+        }
+        updateSingleNodeAppearance(node);
+      });
+    }
+
+    function createPokemonNodeThreeObject(node) {
+      const group = new THREE.Group();
+      // Radius scaled smoothly by Base Stat Total (175 -> ~2.6, 720 -> ~7.2)
+      const radius = 2.4 + Math.max(0, (node.bst - 170) / 550) * 4.8;
+
+      // 1. Primary Type Glowing Sphere (Clone lightweight material instance only when opacity tweaks are needed, or clone upfront cheaply)
+      const sphereMat = getBaseSphereMaterial(node.primaryColor).clone();
+      const sphereMesh = new THREE.Mesh(sharedUnitSphereGeo, sphereMat);
+      sphereMesh.scale.set(radius, radius, radius);
+      group.add(sphereMesh);
+
+      // 2. Secondary Type Accent Ring Sprite (if dual-type)
+      let ringSprite = null;
+      if (node.secondaryColor) {
+        const ringMat = new THREE.SpriteMaterial({
+          map: getRingTexture(node.secondaryColor),
+          transparent: true,
+          opacity: 0.85,
+          depthWrite: false
+        });
+        ringSprite = new THREE.Sprite(ringMat);
+        ringSprite.scale.set(radius * 2.75, radius * 2.75, 1);
+        group.add(ringSprite);
+      }
+
+      // 3. Legendary / Mythical Golden Crown Halo
+      let crownSprite = null;
+      if (node.isLegendary || node.isMythical) {
+        const crownMat = new THREE.SpriteMaterial({
+          map: legendCrownTexture,
+          transparent: true,
+          opacity: 0.92,
+          depthWrite: false
+        });
+        crownSprite = new THREE.Sprite(crownMat);
+        crownSprite.scale.set(radius * 3.6, radius * 3.6, 1);
+        group.add(crownSprite);
+      }
+
+      node.__threeRefs = {
+        group,
+        radius,
+        sphereMesh,
+        sphereMat,
+        ringSprite,
+        crownSprite,
+        billboardSprite: null,
+        billboardLoading: false
+      };
+
+      if (state.renderMode === 'sprites') {
+        ensureLODBillboardSprite(node);
+      }
+
+      updateSingleNodeAppearance(node);
+      return group;
+    }
+
+    function addCosmicStarfield(scene) {
+      // Lighting so MeshLambertMaterial spheres have rich 3D shading and specular depth
+      const ambient = new THREE.AmbientLight(0xffffff, 0.85);
+      scene.add(ambient);
+      const dirLight1 = new THREE.DirectionalLight(0xa5b4fc, 1.3);
+      dirLight1.position.set(300, 400, 250);
+      scene.add(dirLight1);
+      const dirLight2 = new THREE.DirectionalLight(0x22d3ee, 0.8);
+      dirLight2.position.set(-300, -250, -200);
+      scene.add(dirLight2);
+
+      const starCount = 1800;
+      const positions = new Float32Array(starCount * 3);
+      const colors = new Float32Array(starCount * 3);
+      const palette = [
+        new THREE.Color('#818cf8'),
+        new THREE.Color('#38bdf8'),
+        new THREE.Color('#e879f9'),
+        new THREE.Color('#f8fafc')
+      ];
+
+      for (let i = 0; i < starCount; i++) {
+        const r = 1100 + Math.random() * 2400;
+        const theta = Math.random() * Math.PI * 2;
+        const phi = Math.acos(2 * Math.random() - 1);
+        positions[i * 3] = r * Math.sin(phi) * Math.cos(theta);
+        positions[i * 3 + 1] = r * Math.sin(phi) * Math.sin(theta);
+        positions[i * 3 + 2] = r * Math.cos(phi);
+
+        const c = palette[i % palette.length];
+        colors[i * 3] = c.r;
+        colors[i * 3 + 1] = c.g;
+        colors[i * 3 + 2] = c.b;
+      }
+
+      const geo = new THREE.BufferGeometry();
+      geo.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+      geo.setAttribute('color', new THREE.BufferAttribute(colors, 3));
+
+      const mat = new THREE.PointsMaterial({
+        size: 3.8,
+        vertexColors: true,
+        transparent: true,
+        opacity: 0.55,
+        depthWrite: false
+      });
+      scene.add(new THREE.Points(geo, mat));
+    }
+
+    // ============================================================================
+    // 6. 3D FORCE GRAPH INIT, FAST HIGHLIGHTING & SUBGRAPH ISOLATION
+    // ============================================================================
+    function init3DGraph() {
+      const container = document.getElementById('3d-graph');
+      const initialData = buildGraphTopology();
+
+      Graph = ForceGraph3D()(container)
+        .backgroundColor('#04050c')
+        .showNavInfo(false)
+        .graphData(initialData)
+        .nodeId('id')
+        .nodeThreeObject(node => createPokemonNodeThreeObject(node))
+        .nodeLabel(node => buildHoverTooltipHTML(node))
+        .linkColor(link => getLinkDisplayColor(link))
+        .linkWidth(link => isLinkHighlighted(link) ? 2.2 : 0.55)
+        .linkOpacity(0.52)
+        .linkDirectionalParticles(link => isLinkHighlighted(link) ? 3 : 0)
+        .linkDirectionalParticleWidth(2.4)
+        .linkDirectionalParticleSpeed(0.007)
+        .linkDirectionalParticleColor(link => link.color)
+        .onNodeHover(node => {
+          container.style.cursor = node ? 'pointer' : 'grab';
+          if (state.hoveredNode !== node) {
+            state.hoveredNode = node;
+            refreshGraphHighlights();
+          }
+        })
+        .onNodeClick(node => {
+          focusOnPokemon(node);
+        })
+        .onBackgroundClick(() => {
+          if (state.selectedNode && state.isolateHops === 0) {
+            clearSelectionFocus();
+          }
+        });
+
+      configurePhysicsForces();
+      addCosmicStarfield(Graph.scene());
+
+      Graph.cameraPosition({ x: 0, y: 80, z: 820 });
+      const controls = Graph.controls();
+      if (controls) {
+        controls.autoRotate = state.autoRotate;
+        controls.autoRotateSpeed = 0.42;
+        controls.enableDamping = true;
+        controls.dampingFactor = 0.08;
+      }
+
+      window.addEventListener('resize', () => {
+        if (Graph) {
+          Graph.width(window.innerWidth);
+          Graph.height(window.innerHeight);
+        }
+      });
+    }
+
+    function configurePhysicsForces() {
+      if (!Graph) return;
+      Graph.d3Force('charge').strength(-state.repulsion);
+      Graph.d3Force('link').distance(link => {
+        if (link.kind === 'evo') return 36;
+        if (link.kind === 'stat') return 68;
+        if (link.kind === 'dualtype') return 75;
+        if (link.kind === 'ability') return 85;
+        return 100;
+      });
+    }
+
+    function getFocusNode() {
+      return state.hoveredNode || state.selectedNode;
+    }
+
+    function isNodeActiveNeighbor(node) {
+      const focus = getFocusNode();
+      if (!focus) return false;
+      if (node.id === focus.id) return true;
+      return state.adjacency.get(focus.id)?.has(node.id) || false;
+    }
+
+    function isLinkHighlighted(link) {
+      const focus = getFocusNode();
+      if (!focus) return false;
+      const sId = typeof link.source === 'object' ? link.source.id : link.source;
+      const tId = typeof link.target === 'object' ? link.target.id : link.target;
+      return sId === focus.id || tId === focus.id;
+    }
+
+    function getLinkDisplayColor(link) {
+      const focus = getFocusNode();
+      if (!focus) return link.color + '72';
+      return isLinkHighlighted(link) ? link.color : '#16193022';
+    }
+
+    function updateSingleNodeAppearance(node) {
+      const refs = node.__threeRefs;
+      if (!refs) return;
+
+      const focus = getFocusNode();
+      const isSpriteMode = state.renderMode === 'sprites';
+
+      if (!focus) {
+        refs.group.scale.set(1, 1, 1);
+        refs.sphereMat.opacity = 0.92;
+        refs.sphereMat.emissiveIntensity = 0.35;
+        if (refs.ringSprite) refs.ringSprite.material.opacity = 0.85;
+        if (refs.crownSprite) refs.crownSprite.material.opacity = 0.92;
+
+        if (isSpriteMode) {
+          ensureLODBillboardSprite(node);
+          if (refs.billboardSprite) {
+            refs.billboardSprite.visible = true;
+            refs.billboardSprite.position.set(0, 0, 0);
+            refs.billboardSprite.material.opacity = 1.0;
+            refs.sphereMesh.visible = false;
+          }
+        } else {
+          refs.sphereMesh.visible = true;
+          if (refs.billboardSprite) refs.billboardSprite.visible = false;
+        }
+        return;
+      }
+
+      const isPrimary = node.id === focus.id;
+      const isNeighbor = !isPrimary && (state.adjacency.get(focus.id)?.has(node.id) || false);
+
+      if (isPrimary || isNeighbor) {
+        const mult = isPrimary ? 1.45 : 1.18;
+        refs.group.scale.set(mult, mult, mult);
+        refs.sphereMat.opacity = 1.0;
+        refs.sphereMat.emissiveIntensity = isPrimary ? 0.75 : 0.52;
+        if (refs.ringSprite) refs.ringSprite.material.opacity = 1.0;
+        if (refs.crownSprite) refs.crownSprite.material.opacity = 1.0;
+
+        // Automatic Active Sprite LOD for hovered, selected, and 1st-degree neighbors!
+        ensureLODBillboardSprite(node);
+        if (refs.billboardSprite) {
+          refs.billboardSprite.visible = true;
+          refs.billboardSprite.material.opacity = 1.0;
+          if (isSpriteMode) {
+            refs.billboardSprite.position.set(0, 0, 0);
+            refs.sphereMesh.visible = false;
+          } else {
+            refs.billboardSprite.position.set(0, refs.radius * 2.15, 0);
+            refs.sphereMesh.visible = true;
+          }
+        }
+      } else {
+        // Dim non-connected nodes cleanly without geometry rebuilds
+        refs.group.scale.set(0.82, 0.82, 0.82);
+        refs.sphereMat.opacity = 0.11;
+        refs.sphereMat.emissiveIntensity = 0.08;
+        if (refs.ringSprite) refs.ringSprite.material.opacity = 0.07;
+        if (refs.crownSprite) refs.crownSprite.material.opacity = 0.07;
+        if (refs.billboardSprite) {
+          if (isSpriteMode) {
+            refs.billboardSprite.visible = true;
+            refs.billboardSprite.material.opacity = 0.12;
+          } else {
+            refs.billboardSprite.visible = false;
+          }
+        }
+      }
+    }
+
+    function refreshGraphHighlights() {
+      if (!Graph) return;
+      for (const n of state.filteredNodes) {
+        updateSingleNodeAppearance(n);
+      }
+      Graph
+        .linkColor(Graph.linkColor())
+        .linkWidth(Graph.linkWidth())
+        .linkDirectionalParticles(Graph.linkDirectionalParticles());
+    }
+
+    function rebuildAndRenderGraph() {
+      if (!Graph) return;
+      // Clear pending sprite queue if switching modes/filters
+      spriteLoadQueue.length = 0;
+
+      const newData = buildGraphTopology();
+
+      if (state.selectedNode && !newData.nodes.some(n => n.id === state.selectedNode.id)) {
+        state.selectedNode = null;
+        state.isolateHops = 0;
+        syncIsolateButtonsUI();
+        closeInspector();
+      }
+
+      Graph.graphData(newData);
+      configurePhysicsForces();
+      Graph.d3ReheatSimulation();
+
+      if (state.selectedNode) {
+        const liveNode = newData.nodes.find(n => n.id === state.selectedNode.id);
+        if (liveNode) {
+          state.selectedNode = liveNode;
+          renderInspector(liveNode);
+        }
+      }
+      refreshGraphHighlights();
+    }
+
+    function buildHoverTooltipHTML(node) {
+      const typePills = node.types.map(t => {
+        const c = TYPE_COLORS[t] || '#64748b';
+        return `<span style="background:${c}33;border:1px solid ${c};color:#fff;padding:1px 6px;border-radius:999px;font-size:10px;text-transform:uppercase;font-weight:600;">${t}</span>`;
+      }).join(' ');
+
+      const legendTag = node.isMythical
+        ? `<span style="color:#f472b6;font-size:10px;font-weight:700;">★ MYTHICAL</span>`
+        : (node.isLegendary ? `<span style="color:#fbbf24;font-size:10px;font-weight:700;">★ LEGENDARY</span>` : '');
+
+      return `
+        <div style="background:rgba(8,10,22,0.94);border:1px solid rgba(129,140,248,0.45);padding:9px 12px;border-radius:12px;box-shadow:0 10px 28px rgba(0,0,0,0.85);font-family:Inter,sans-serif;min-width:185px;">
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:4px;">
+            <strong style="color:#fff;font-size:13px;">${node.name}</strong>
+            <span style="color:#38bdf8;font-family:monospace;font-size:11px;">#${String(node.speciesId).padStart(4, '0')}</span>
+          </div>
+          <div style="display:flex;align-items:center;justify-content:space-between;gap:6px;margin-bottom:6px;">
+            <div style="display:flex;gap:4px;">${typePills}</div>
+            ${legendTag}
+          </div>
+          <div style="font-size:11px;color:#cbd5e1;display:flex;justify-content:space-between;">
+            <span>Gen ${toRoman(node.gen)} • BST <strong style="color:#fbbf24;">${node.bst}</strong></span>
+            <span style="color:#818cf8;">${node.degree || 0} links</span>
+          </div>
+        </div>
+      `;
+    }
+
+    // ============================================================================
+    // 7. CAMERA FLY-TO, SUBGRAPH ISOLATION & RIGHT POKÉDEX INSPECTOR
+    // ============================================================================
+    function focusOnPokemon(node) {
+      if (!node || !Graph) return;
+      state.selectedNode = node;
+      syncIsolateButtonsUI();
+      renderInspector(node);
+      refreshGraphHighlights();
+
+      const distance = 135;
+      const nx = node.x || 1;
+      const ny = node.y || 1;
+      const nz = node.z || 1;
+      const distRatio = 1 + distance / Math.hypot(nx, ny, nz);
+
+      Graph.cameraPosition(
+        { x: nx * distRatio, y: ny * distRatio + 14, z: nz * distRatio },
+        { x: nx, y: ny, z: nz },
+        1050
+      );
+    }
+
+    function clearSelectionFocus() {
+      const wasIsolated = state.isolateHops > 0;
+      state.selectedNode = null;
+      state.hoveredNode = null;
+      state.isolateHops = 0;
+      syncIsolateButtonsUI();
+      closeInspector();
+      if (wasIsolated) {
+        rebuildAndRenderGraph();
+      } else {
+        refreshGraphHighlights();
+      }
+    }
+
+    function toggleSubgraphIsolation(hops) {
+      if (!state.selectedNode) return;
+      state.isolateHops = state.isolateHops === hops ? 0 : hops;
+      syncIsolateButtonsUI();
+      rebuildAndRenderGraph();
+
+      const live = state.filteredNodes.find(n => n.id === state.selectedNode?.id);
+      if (live) setTimeout(() => focusOnPokemon(live), 220);
+    }
+
+    function syncIsolateButtonsUI() {
+      const topIsoBtn = document.getElementById('btn-isolate-subgraph');
+      const hop1Btn = document.getElementById('insp-hop1-btn');
+      const hop2Btn = document.getElementById('insp-hop2-btn');
+
+      if (!state.selectedNode) {
+        topIsoBtn.classList.add('hidden');
+        return;
+      }
+      topIsoBtn.classList.remove('hidden');
+      if (state.isolateHops > 0) {
+        topIsoBtn.textContent = `Exit ${state.isolateHops}-Hop Subgraph`;
+        topIsoBtn.classList.add('bg-amber-500/25');
+      } else {
+        topIsoBtn.textContent = `Isolate 1-Hop`;
+        topIsoBtn.classList.remove('bg-amber-500/25');
+      }
+
+      hop1Btn.className = `px-2 py-0.5 rounded border transition text-[10px] ${
+        state.isolateHops === 1
+          ? 'bg-cyan-500/30 border-cyan-400 text-cyan-100 font-semibold'
+          : 'bg-white/5 hover:bg-cyan-500/20 text-slate-300 border-white/10'
+      }`;
+      hop2Btn.className = `px-2 py-0.5 rounded border transition text-[10px] ${
+        state.isolateHops === 2
+          ? 'bg-indigo-500/30 border-indigo-400 text-indigo-100 font-semibold'
+          : 'bg-white/5 hover:bg-indigo-500/20 text-slate-300 border-white/10'
+      }`;
+    }
+
+    function renderInspector(node) {
+      const panel = document.getElementById('right-inspector');
+      panel.classList.remove('translate-x-[110%]');
+
+      const artWrap = document.getElementById('insp-art-wrap');
+      artWrap.style.borderColor = node.primaryColor;
+      artWrap.style.boxShadow = `0 0 24px ${node.primaryColor}44`;
+
+      const img = document.getElementById('insp-img');
+      img.src = node.artworkUrl;
+      img.onerror = () => {
+        img.onerror = () => {
+          img.src = `https://placehold.co/128x128/1e1b4b/e2e8f0?text=${encodeURIComponent(node.name[0])}`;
+        };
+        img.src = node.spriteUrl;
+      };
+
+      document.getElementById('insp-dex').textContent = `#${String(node.speciesId).padStart(4, '0')}`;
+      document.getElementById('insp-gen').textContent = `Gen ${toRoman(node.gen)}`;
+      document.getElementById('insp-name').textContent = node.name;
+      document.getElementById('insp-archetype').textContent = node.archetype;
+      document.getElementById('insp-bst').textContent = node.bst;
+
+      const legBadge = document.getElementById('insp-legend-badge');
+      if (node.isMythical) {
+        legBadge.textContent = 'Mythical';
+        legBadge.className = 'px-1.5 py-0.2 rounded bg-fuchsia-500/25 border border-fuchsia-400/50 text-fuchsia-200 text-[9px] font-sans font-bold uppercase';
+      } else if (node.isLegendary) {
+        legBadge.textContent = 'Legendary';
+        legBadge.className = 'px-1.5 py-0.2 rounded bg-amber-500/25 border border-amber-400/50 text-amber-200 text-[9px] font-sans font-bold uppercase';
+      } else {
+        legBadge.className = 'hidden';
+      }
+
+      // Type Pills
+      document.getElementById('insp-types').innerHTML = node.types.map(t => {
+        const c = TYPE_COLORS[t] || '#64748b';
+        return `<span class="px-2 py-0.5 rounded-full text-[10px] font-semibold uppercase tracking-wider text-white" style="background:${c}35;border:1px solid ${c}">${t}</span>`;
+      }).join('');
+
+      // 6 Base Stat Bars (color-coded by stat magnitude)
+      const statDefs = [
+        { label: 'HP',  val: node.stats.hp },
+        { label: 'ATK', val: node.stats.atk },
+        { label: 'DEF', val: node.stats.def },
+        { label: 'SPA', val: node.stats.spa },
+        { label: 'SPD', val: node.stats.spd },
+        { label: 'SPE', val: node.stats.spe }
+      ];
+      document.getElementById('insp-stats').innerHTML = statDefs.map(s => {
+        const pct = Math.min(100, Math.round((s.val / 180) * 100));
+        const barColor = s.val >= 120 ? '#22d3ee' : s.val >= 90 ? '#4ade80' : s.val >= 60 ? '#fbbf24' : '#f87171';
+        return `
+          <div class="flex items-center gap-2 text-[11px]">
+            <span class="w-8 font-mono text-slate-400">${s.label}</span>
+            <span class="w-7 font-mono text-right text-slate-100 font-semibold">${s.val}</span>
+            <div class="flex-1 h-2 rounded-full bg-slate-900 overflow-hidden">
+              <div class="h-full rounded-full transition-all duration-500" style="width:${pct}%;background:${barColor}"></div>
+            </div>
+          </div>
+        `;
+      }).join('');
+
+      // Abilities (Clicking filters/unfilters all Pokémon holding that ability)
+      const abContainer = document.getElementById('insp-abilities');
+      abContainer.innerHTML = '';
+      for (const ab of node.abilities) {
+        const holderCount = state.abilityIndex.get(ab.slug)?.count || 1;
+        const isActiveFilter = state.filters.abilitySlug === ab.slug;
+        const btn = document.createElement('button');
+        btn.className = `px-2.5 py-1.5 rounded-xl border text-left transition flex items-center gap-1.5 ${
+          isActiveFilter
+            ? 'bg-fuchsia-500/30 border-fuchsia-300 text-white'
+            : 'bg-fuchsia-500/10 hover:bg-fuchsia-500/25 border-fuchsia-400/35 text-fuchsia-100'
+        }`;
+        btn.innerHTML = `
+          <span class="font-medium">${ab.name}</span>
+          ${ab.isHidden ? '<span class="text-[9px] uppercase px-1 rounded bg-black/45 text-amber-300">Hidden</span>' : ''}
+          <span class="text-[10px] font-mono text-fuchsia-300">(${holderCount})</span>
+        `;
+        btn.onclick = () => applyAbilityFilter(isActiveFilter ? null : ab.slug);
+        abContainer.appendChild(btn);
+      }
+
+      // Egg Groups
+      const eggWrap = document.getElementById('insp-egg-wrap');
+      const eggEl = document.getElementById('insp-eggs');
+      if (node.eggGroups && node.eggGroups.length > 0) {
+        eggWrap.classList.remove('hidden');
+        eggEl.innerHTML = node.eggGroups.map(eg =>
+          `<span class="px-2 py-0.5 rounded-lg bg-emerald-500/10 border border-emerald-400/30 text-emerald-200 text-[10px]">${capitalizeWords(eg)}</span>`
+        ).join('');
+      } else {
+        eggWrap.classList.add('hidden');
+      }
+
+      // Grouped Interactive Neighbor Chips
+      const rawLinks = state.nodeLinks.get(node.id) || [];
+      const neighborSet = state.adjacency.get(node.id) || new Set();
+      document.getElementById('insp-conn-count').textContent = `${neighborSet.size} connected`;
+
+      const grouped = new Map();
+      const nodeMap = new Map(state.filteredNodes.map(n => [n.id, n]));
+
+      for (const l of rawLinks) {
+        const sId = typeof l.source === 'object' ? l.source.id : l.source;
+        const tId = typeof l.target === 'object' ? l.target.id : l.target;
+        const peerId = sId === node.id ? tId : sId;
+        const peer = nodeMap.get(peerId);
+        if (!peer) continue;
+
+        const key = `${l.kind}::${l.label}`;
+        if (!grouped.has(key)) {
+          grouped.set(key, { kind: l.kind, label: l.label, color: l.color, peers: [] });
+        }
+        const g = grouped.get(key);
+        if (!g.peers.some(p => p.id === peer.id)) g.peers.push(peer);
+      }
+
+      const connEl = document.getElementById('insp-connections');
+      if (grouped.size === 0) {
+        connEl.innerHTML = `
+          <div class="p-3 rounded-xl bg-white/[0.03] border border-white/5 text-slate-400 text-center">
+            No active edges under current layer settings.
+          </div>
+        `;
+      } else {
+        connEl.innerHTML = '';
+        grouped.forEach(group => {
+          const card = document.createElement('div');
+          card.className = 'p-2.5 rounded-xl bg-white/[0.03] border border-white/5';
+          card.innerHTML = `
+            <div class="flex items-center gap-1.5 text-[11px] font-semibold mb-2">
+              <span class="w-2 h-2 rounded-full" style="background:${group.color};box-shadow:0 0 8px ${group.color}"></span>
+              <span style="color:${group.color}">${group.label}</span>
+            </div>
+          `;
+          const chips = document.createElement('div');
+          chips.className = 'flex flex-wrap gap-1.5';
+          for (const peer of group.peers) {
+            const chip = document.createElement('button');
+            chip.className = 'flex items-center gap-1.5 px-2 py-1 rounded-lg bg-slate-900/90 hover:bg-indigo-600/30 border border-white/10 hover:border-cyan-400/50 transition text-[11px] text-slate-100';
+            chip.innerHTML = `
+              <img src="${peer.spriteUrl}" loading="lazy" alt="" class="w-4 h-4 object-contain" onerror="this.style.display='none'" />
+              <span>${peer.name}</span>
+            `;
+            chip.onclick = () => focusOnPokemon(peer);
+            chips.appendChild(chip);
+          }
+          card.appendChild(chips);
+          connEl.appendChild(card);
+        });
+      }
+    }
+
+    function closeInspector() {
+      document.getElementById('right-inspector').classList.add('translate-x-[110%]');
+    }
+
+    function applyAbilityFilter(slug) {
+      state.filters.abilitySlug = slug;
+      state.isolateHops = 0;
+      const pill = document.getElementById('active-ability-pill');
+      if (slug) {
+        document.getElementById('active-ability-name').textContent = capitalizeWords(slug);
+        pill.classList.remove('hidden');
+        // Ensure ability layer is turned on so connections render
+        state.layers.ability = true;
+        document.getElementById('layer-ability').checked = true;
+      } else {
+        pill.classList.add('hidden');
+      }
+      syncIsolateButtonsUI();
+      rebuildAndRenderGraph();
+    }
+
+    // ============================================================================
+    // 8. UI CONTROLS, 18-TYPE PILLS, GEN PILLS & SEARCH AUTOCOMPLETE
+    // ============================================================================
+    function renderFilterPills() {
+      // 18 Type Pills
+      const typeGrid = document.getElementById('type-pills-grid');
+      typeGrid.innerHTML = '';
+      for (const t of ALL_TYPES) {
+        const active = state.filters.activeTypes.has(t);
+        const c = TYPE_COLORS[t];
+        const btn = document.createElement('button');
+        btn.className = `px-2 py-1 rounded-lg text-[10px] font-semibold uppercase tracking-wide flex items-center gap-1.5 transition border ${
+          active ? 'text-white' : 'opacity-35 hover:opacity-70 text-slate-400 border-white/5 bg-white/[0.02]'
+        }`;
+        if (active) {
+          btn.style.background = `${c}2e`;
+          btn.style.borderColor = c;
+        }
+        btn.innerHTML = `
+          <span class="w-2 h-2 rounded-full shrink-0" style="background:${c}"></span>
+          <span class="truncate">${t}</span>
+        `;
+        btn.onclick = () => {
+          // Convenient UX: If all 18 are currently active, clicking a single type solos that type! Clicking it again restores all 18.
+          if (state.filters.activeTypes.size === ALL_TYPES.length) {
+            state.filters.activeTypes = new Set([t]);
+          } else if (state.filters.activeTypes.has(t)) {
+            state.filters.activeTypes.delete(t);
+            if (state.filters.activeTypes.size === 0) {
+              state.filters.activeTypes = new Set(ALL_TYPES);
+            }
+          } else {
+            state.filters.activeTypes.add(t);
+          }
+          renderFilterPills();
+          rebuildAndRenderGraph();
+        };
+        typeGrid.appendChild(btn);
+      }
+
+      // Generation I-IX Pills
+      const genGrid = document.getElementById('gen-pills-grid');
+      genGrid.innerHTML = '';
+      for (let g = 1; g <= 9; g++) {
+        const active = state.filters.activeGens.has(g);
+        const btn = document.createElement('button');
+        btn.className = `py-1 rounded-lg text-[11px] font-mono font-semibold transition border ${
+          active
+            ? 'bg-indigo-500/25 border-indigo-400/60 text-indigo-100'
+            : 'bg-white/[0.02] border-white/5 text-slate-500 hover:text-slate-300'
+        }`;
+        btn.textContent = toRoman(g);
+        btn.onclick = () => {
+          if (state.filters.activeGens.size === 9) {
+            state.filters.activeGens = new Set([g]);
+          } else if (state.filters.activeGens.has(g)) {
+            state.filters.activeGens.delete(g);
+            if (state.filters.activeGens.size === 0) {
+              state.filters.activeGens = new Set([1, 2, 3, 4, 5, 6, 7, 8, 9]);
+            }
+          } else {
+            state.filters.activeGens.add(g);
+          }
+          renderFilterPills();
+          rebuildAndRenderGraph();
+        };
+        genGrid.appendChild(btn);
+      }
+    }
+
+    function setRenderMode(mode) {
+      if (state.renderMode === mode) return;
+      state.renderMode = mode;
+
+      const btnSpheres = document.getElementById('mode-spheres');
+      const btnSprites = document.getElementById('mode-sprites');
+      const hint = document.getElementById('render-mode-hint');
+
+      if (mode === 'spheres') {
+        btnSpheres.className = 'px-2.5 py-1.5 rounded-lg text-[11px] font-semibold bg-cyan-500/25 border border-cyan-400/60 text-cyan-100 transition';
+        btnSprites.className = 'px-2.5 py-1.5 rounded-lg text-[11px] font-medium bg-white/5 border border-white/10 text-slate-300 hover:text-white transition';
+        hint.textContent = '60 FPS glowing type spheres + automatic floating sprites on hover, selection & neighbors.';
+        spriteLoadQueue.length = 0;
+      } else {
+        btnSprites.className = 'px-2.5 py-1.5 rounded-lg text-[11px] font-semibold bg-cyan-500/25 border border-cyan-400/60 text-cyan-100 transition';
+        btnSpheres.className = 'px-2.5 py-1.5 rounded-lg text-[11px] font-medium bg-white/5 border border-white/10 text-slate-300 hover:text-white transition';
+        hint.textContent = 'Lazy-streaming 3D pixel sprites for all visible Pokémon nodes.';
+      }
+      refreshGraphHighlights();
+    }
+
+    function bindUIEvents() {
+      // Left Drawer Toggle
+      const leftPanel = document.getElementById('left-panel');
+      document.getElementById('toggle-left-btn').addEventListener('click', () => {
+        leftPanel.classList.toggle('-translate-x-[110%]');
+      });
+
+      // Right Inspector Close & Subgraph Isolate Buttons
+      document.getElementById('close-inspector-btn').addEventListener('click', clearSelectionFocus);
+      document.getElementById('btn-isolate-subgraph').addEventListener('click', () => {
+        toggleSubgraphIsolation(state.isolateHops > 0 ? state.isolateHops : 1);
+      });
+      document.getElementById('insp-hop1-btn').addEventListener('click', () => toggleSubgraphIsolation(1));
+      document.getElementById('insp-hop2-btn').addEventListener('click', () => toggleSubgraphIsolation(2));
+      document.getElementById('clear-ability-filter').addEventListener('click', () => applyAbilityFilter(null));
+
+      // Render Mode Buttons
+      document.getElementById('mode-spheres').addEventListener('click', () => setRenderMode('spheres'));
+      document.getElementById('mode-sprites').addEventListener('click', () => setRenderMode('sprites'));
+
+      // Connection Layer Checkboxes
+      const bindCheck = (id, key) => {
+        document.getElementById(id).addEventListener('change', (e) => {
+          state.layers[key] = e.target.checked;
+          rebuildAndRenderGraph();
+        });
+      };
+      bindCheck('layer-evo', 'evo');
+      bindCheck('layer-stat', 'stat');
+      bindCheck('layer-ability', 'ability');
+      bindCheck('layer-dualtype', 'dualtype');
+      bindCheck('layer-egg', 'egg');
+
+      // Stat Twins K Buttons (1, 2, 3)
+      document.querySelectorAll('.k-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          state.layers.statK = parseInt(btn.getAttribute('data-k'), 10);
+          document.querySelectorAll('.k-btn').forEach(b => {
+            b.className = 'k-btn px-2 py-0.5 rounded bg-white/5 text-slate-300 hover:bg-white/10';
+          });
+          btn.className = 'k-btn px-2 py-0.5 rounded bg-amber-500/30 border border-amber-400/50 text-amber-200 font-semibold';
+          rebuildAndRenderGraph();
+        });
+      });
+
+      // Max Ability Pool Size Slider
+      const abSlider = document.getElementById('slider-ability-pool');
+      const abLabel = document.getElementById('ability-pool-label');
+      abSlider.addEventListener('input', (e) => {
+        const val = parseInt(e.target.value, 10);
+        abLabel.textContent = `≤ ${val} Pokémon`;
+        state.layers.maxAbilityPool = val;
+      });
+      abSlider.addEventListener('change', () => rebuildAndRenderGraph());
+
+      // Type & Gen Bulk Buttons
+      document.getElementById('types-all-btn').addEventListener('click', () => {
+        state.filters.activeTypes = new Set(ALL_TYPES);
+        state.filters.dualOnly = false;
+        document.getElementById('types-dual-only-btn').classList.remove('text-cyan-300', 'font-semibold');
+        renderFilterPills();
+        rebuildAndRenderGraph();
+      });
+
+      document.getElementById('types-dual-only-btn').addEventListener('click', (e) => {
+        state.filters.dualOnly = !state.filters.dualOnly;
+        e.target.classList.toggle('text-cyan-300', state.filters.dualOnly);
+        e.target.classList.toggle('font-semibold', state.filters.dualOnly);
+        rebuildAndRenderGraph();
+      });
+
+      document.getElementById('gens-all-btn').addEventListener('click', () => {
+        state.filters.activeGens = new Set([1, 2, 3, 4, 5, 6, 7, 8, 9]);
+        renderFilterPills();
+        rebuildAndRenderGraph();
+      });
+
+      // Special Roster Checkboxes
+      document.getElementById('filter-legendary').addEventListener('change', (e) => {
+        state.filters.legendaryOnly = e.target.checked;
+        rebuildAndRenderGraph();
+      });
+
+      document.getElementById('filter-forms').addEventListener('change', async (e) => {
+        state.filters.includeForms = e.target.checked;
+        if (state.filters.includeForms && !state.formsLoaded) {
+          await ensureExtraFormsLoaded();
+        } else {
+          rebuildAbilitySearchIndex();
+        }
+        rebuildAndRenderGraph();
+      });
+
+      // Minimum BST Slider
+      const bstSlider = document.getElementById('filter-bst');
+      const bstLabel = document.getElementById('bst-label');
+      bstSlider.addEventListener('input', (e) => {
+        const val = parseInt(e.target.value, 10);
+        bstLabel.textContent = `${val}+`;
+        state.filters.minBst = val;
+      });
+      bstSlider.addEventListener('change', () => rebuildAndRenderGraph());
+
+      // Physics Spread Slider
+      const spreadSlider = document.getElementById('physics-spread');
+      const spreadLabel = document.getElementById('spread-label');
+      spreadSlider.addEventListener('input', (e) => {
+        const val = parseInt(e.target.value, 10);
+        spreadLabel.textContent = String(val);
+        state.repulsion = val;
+        if (Graph) {
+          Graph.d3Force('charge').strength(-val);
+          Graph.d3ReheatSimulation();
+        }
+      });
+
+      // Auto-Rotate & Reset Camera
+      const autoDot = document.getElementById('autorotate-dot');
+      document.getElementById('btn-autorotate').addEventListener('click', () => {
+        state.autoRotate = !state.autoRotate;
+        autoDot.className = `w-2 h-2 rounded-full ${state.autoRotate ? 'bg-emerald-400' : 'bg-slate-500'}`;
+        if (Graph && Graph.controls()) {
+          Graph.controls().autoRotate = state.autoRotate;
+        }
+      });
+
+      document.getElementById('btn-reset-cam').addEventListener('click', () => {
+        clearSelectionFocus();
+        if (state.filters.abilitySlug) applyAbilityFilter(null);
+        if (Graph) {
+          Graph.cameraPosition({ x: 0, y: 80, z: 820 }, { x: 0, y: 0, z: 0 }, 1000);
+        }
+      });
+
+      // Search Input (Matches Pokémon Name, #Dex ID, OR Ability Name!)
+      const searchInput = document.getElementById('pokemon-search');
+      const resultsBox = document.getElementById('search-results');
+      const clearBtn = document.getElementById('clear-search-btn');
+
+      searchInput.addEventListener('input', () => {
+        const q = searchInput.value.trim().toLowerCase().replace(/^#/, '');
+        clearBtn.classList.toggle('hidden', q.length === 0);
+        if (!q) {
+          resultsBox.classList.add('hidden');
+          return;
+        }
+
+        const pool = getFullActivePool();
+        const pokeMatches = pool.filter(p =>
+          p.name.toLowerCase().includes(q) ||
+          String(p.speciesId) === q ||
+          String(p.speciesId).padStart(4, '0').includes(q)
+        ).slice(0, 8);
+
+        const abilityMatches = Array.from(state.abilityIndex.values())
+          .filter(ab => ab.name.toLowerCase().includes(q))
+          .slice(0, 4);
+
+        if (pokeMatches.length === 0 && abilityMatches.length === 0) {
+          resultsBox.innerHTML = `<div class="p-3 text-slate-400 text-xs">No Pokémon or Ability matching "${q}"</div>`;
+          resultsBox.classList.remove('hidden');
+          return;
+        }
+
+        resultsBox.innerHTML = '';
+
+        // Render Ability Matches first if relevant
+        for (const ab of abilityMatches) {
+          const btn = document.createElement('button');
+          btn.className = 'w-full px-3 py-2 text-left hover:bg-fuchsia-600/25 flex items-center justify-between gap-2 transition';
+          btn.innerHTML = `
+            <div class="truncate">
+              <div class="text-xs font-semibold text-fuchsia-300 truncate">Ability: ${ab.name}</div>
+              <div class="text-[10px] text-slate-400">Filter all ${ab.count} Pokémon with this ability</div>
+            </div>
+            <span class="px-1.5 py-0.5 rounded bg-fuchsia-500/20 text-fuchsia-200 text-[10px] font-mono">Filter</span>
+          `;
+          btn.onclick = () => {
+            resultsBox.classList.add('hidden');
+            searchInput.value = ab.name;
+            applyAbilityFilter(ab.slug);
+          };
+          resultsBox.appendChild(btn);
+        }
+
+        // Render Pokémon Matches
+        for (const m of pokeMatches) {
+          const btn = document.createElement('button');
+          btn.className = 'w-full px-3 py-2 text-left hover:bg-indigo-600/25 flex items-center justify-between gap-2 transition';
+          btn.innerHTML = `
+            <div class="flex items-center gap-2 min-w-0">
+              <img src="${m.spriteUrl}" loading="lazy" class="w-6 h-6 object-contain shrink-0" onerror="this.style.display='none'" />
+              <div class="truncate">
+                <div class="text-xs font-medium text-white truncate">${m.name}</div>
+                <div class="text-[10px] text-slate-400 truncate">${m.types.map(capitalizeWords).join('/')} • Gen ${toRoman(m.gen)} • BST ${m.bst}</div>
+              </div>
+            </div>
+            <span class="text-[10px] font-mono text-cyan-300 shrink-0">#${String(m.speciesId).padStart(4, '0')}</span>
+          `;
+          btn.onclick = () => {
+            resultsBox.classList.add('hidden');
+            searchInput.value = m.name;
+
+            // Ensure target Pokémon isn't hidden by active filters
+            let needsRebuild = false;
+            if (!state.filters.activeGens.has(m.gen) || !m.types.some(t => state.filters.activeTypes.has(t)) || state.filters.minBst > m.bst || state.filters.legendaryOnly || state.filters.abilitySlug || state.isolateHops > 0) {
+              state.filters.activeGens = new Set([1, 2, 3, 4, 5, 6, 7, 8, 9]);
+              state.filters.activeTypes = new Set(ALL_TYPES);
+              state.filters.minBst = 175;
+              state.filters.legendaryOnly = false;
+              state.filters.abilitySlug = null;
+              state.isolateHops = 0;
+              document.getElementById('filter-bst').value = '175';
+              document.getElementById('bst-label').textContent = '175+';
+              document.getElementById('filter-legendary').checked = false;
+              document.getElementById('active-ability-pill').classList.add('hidden');
+              renderFilterPills();
+              needsRebuild = true;
+            }
+            if (needsRebuild) rebuildAndRenderGraph();
+
+            const live = state.filteredNodes.find(n => n.id === m.id);
+            if (live) setTimeout(() => focusOnPokemon(live), needsRebuild ? 250 : 10);
+          };
+          resultsBox.appendChild(btn);
+        }
+
+        resultsBox.classList.remove('hidden');
+      });
+
+      clearBtn.addEventListener('click', () => {
+        searchInput.value = '';
+        clearBtn.classList.add('hidden');
+        resultsBox.classList.add('hidden');
+      });
+
+      document.addEventListener('click', (e) => {
+        if (!searchInput.contains(e.target) && !resultsBox.contains(e.target)) {
+          resultsBox.classList.add('hidden');
+        }
+      });
+
+      // Top Presets
+      document.querySelectorAll('.preset-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          document.querySelectorAll('.preset-btn').forEach(b => {
+            b.classList.remove('bg-indigo-600/25', 'border-cyan-400/50', 'text-cyan-200');
+            b.classList.add('text-slate-300');
+          });
+          btn.classList.add('bg-indigo-600/25', 'border-cyan-400/50', 'text-cyan-200');
+          btn.classList.remove('text-slate-300');
+
+          applyPreset(btn.getAttribute('data-preset'));
+        });
+      });
+
+      if (window.innerWidth < 768) {
+        leftPanel.classList.add('-translate-x-[110%]');
+      }
+    }
+
+    function applyPreset(preset) {
+      state.isolateHops = 0;
+      state.filters.abilitySlug = null;
+      document.getElementById('active-ability-pill').classList.add('hidden');
+      state.filters.activeTypes = new Set(ALL_TYPES);
+      state.filters.activeGens = new Set([1, 2, 3, 4, 5, 6, 7, 8, 9]);
+      state.filters.dualOnly = false;
+      state.filters.legendaryOnly = false;
+      state.filters.minBst = 175;
+
+      if (preset === 'omnidex') {
+        state.layers.evo = true;
+        state.layers.stat = true;
+        state.layers.ability = true;
+        state.layers.dualtype = true;
+        state.layers.egg = false;
+      } else if (preset === 'evolutions') {
+        state.layers.evo = true;
+        state.layers.stat = false;
+        state.layers.ability = false;
+        state.layers.dualtype = false;
+        state.layers.egg = false;
+      } else if (preset === 'twins') {
+        state.layers.evo = false;
+        state.layers.stat = true;
+        state.layers.ability = false;
+        state.layers.dualtype = false;
+        state.layers.egg = false;
+      } else if (preset === 'abilities') {
+        state.layers.evo = false;
+        state.layers.stat = false;
+        state.layers.ability = true;
+        state.layers.dualtype = false;
+        state.layers.egg = false;
+      } else if (preset === 'legends') {
+        state.filters.legendaryOnly = true;
+        state.layers.evo = true;
+        state.layers.stat = true;
+        state.layers.ability = true;
+        state.layers.dualtype = true;
+        state.layers.egg = false;
+      }
+
+      // Sync UI inputs
+      document.getElementById('layer-evo').checked = state.layers.evo;
+      document.getElementById('layer-stat').checked = state.layers.stat;
+      document.getElementById('layer-ability').checked = state.layers.ability;
+      document.getElementById('layer-dualtype').checked = state.layers.dualtype;
+      document.getElementById('layer-egg').checked = state.layers.egg;
+      document.getElementById('filter-legendary').checked = state.filters.legendaryOnly;
+      document.getElementById('filter-bst').value = '175';
+      document.getElementById('bst-label').textContent = '175+';
+      renderFilterPills();
+      syncIsolateButtonsUI();
+
+      rebuildAndRenderGraph();
+      if (Graph) {
+        Graph.cameraPosition({ x: 0, y: 80, z: state.filters.legendaryOnly ? 480 : 820 }, { x: 0, y: 0, z: 0 }, 950);
+      }
+    }
+
+    // ============================================================================
+    // 9. BOOTSTRAP ON WINDOW LOAD
+    // ============================================================================
+    window.onload = async function () {
+      try {
+        state.basePokemon = await loadNationalDexData();
+        rebuildAbilitySearchIndex();
+        renderFilterPills();
+        bindUIEvents();
+        init3DGraph();
+
+        const overlay = document.getElementById('loading-overlay');
+        overlay.classList.add('opacity-0', 'pointer-events-none');
+        setTimeout(() => overlay.remove(), 550);
+      } catch (err) {
+        console.error('OmniDex Nexus Fatal Load Error:', err);
+        const errBox = document.getElementById('loading-error');
+        const errTxt = document.getElementById('loading-error-text');
+        errTxt.textContent = `Could not load PokéAPI data (${err.message || 'Network error'}).`;
+        errBox.classList.remove('hidden');
+      }
+    };
+  </script>
+</body>
+</html>
